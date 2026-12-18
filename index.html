@@ -796,8 +796,8 @@ function act(fn) {
    Fill in both values to share ONE tree between everyone who opens the page (setup: supabase-setup.sql).
    Leave them empty and each browser keeps its own private tree, as before.
    The anon key is meant to be public; the database's row-level security decides who may edit. */
-const SUPABASE_URL = '';
-const SUPABASE_ANON_KEY = '';
+const SUPABASE_URL = 'https://iyizpsoiqbbmrrhpqrxr.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_RKSlCOpgpwjYG0dYmZb4Cg_cQzIlzSj';
 const SHARED = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
 let sb = null, USER = null, IS_EDITOR = false, LOADED = false, reloadT = null, pushing = Promise.resolve();
 const canEdit = () => !SHARED || IS_EDITOR;
