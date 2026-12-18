@@ -90,6 +90,14 @@ body.shared .cloud{display:inline-block}
 .cloud.ok{background:#e7f8f0;color:#047857}.cloud.busy{background:#fff7e6;color:#b45309}.cloud.bad{background:#fdecec;color:#b91c1c}
 #who{font-size:12px;color:var(--mute);white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis}
 body:not(.shared) .shared-only{display:none!important}
+body:not(.owner) .owner-only{display:none!important}
+.badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:99px;background:var(--bad);color:#fff;font-size:11px;line-height:18px;text-align:center;margin-left:4px}
+.badge:empty{display:none}
+.mbox.wide{width:min(520px,100%);max-height:85dvh;overflow:auto}
+.elist>div{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.elist>div>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.elist .note{display:block;color:var(--mute);font-size:12.5px}
+.tag{font-size:11px;background:var(--acc2);color:var(--acc);border-radius:99px;padding:1px 8px}
 body.shared .local-only{display:none!important}
 body.ro .ed,body.ro #addCard,body.ro #linkCard{display:none!important}
 body:not(.ro) .ro-only{display:none!important}
@@ -150,7 +158,7 @@ body:not(.ro) .ro-only{display:none!important}
   <span class="sp"></span>
   <div class="search"><input id="q" placeholder="Search people…" autocomplete="off"><div class="dd" id="qdd"></div></div>
   <span class="cloud" id="cloud"></span><span id="who"></span>
-  <div class="hbtns"><button id="btnAuth" class="shared-only pri">Sign in to edit</button><button id="btnSample" class="local-only">Load sample family</button>
+  <div class="hbtns"><button id="btnAuth" class="shared-only pri">Sign in to edit</button><button id="btnEditors" class="owner-only">Editors<span class="badge" id="reqBadge"></span></button><button id="btnSample" class="local-only">Load sample family</button>
   <button id="btnExport">Export</button>
   <button id="btnImport" class="ed">Import</button>
   <button id="btnClear" class="danger local-only">Clear</button></div>
@@ -182,9 +190,7 @@ body:not(.ro) .ro-only{display:none!important}
     <div class="muted mt">Birth year decides elder/younger (Tau vs Chacha, Jeth vs Devar…).</div>
   </div>
 
-  <div class="card ro-only"><h3>Shared family tree</h3>
-    <div>You're viewing the family tree. Only family members added as editors can make changes.</div>
-    <button class="pri mt" onclick="$('#btnAuth').click()">Sign in to edit</button></div>
+  <div class="card ro-only" id="accessCard"></div>
 
   <div class="card" id="linkCard">
     <h3>Link two people</h3>
@@ -246,6 +252,15 @@ body:not(.ro) .ro-only{display:none!important}
   <input id="loginEmail" type="email" placeholder="you@example.com" autocomplete="email">
   <div class="muted mt">We'll email you a sign-in link. No password needed.</div>
   <div class="mbtns"><button id="loginCancel">Cancel</button><button class="pri" id="loginGo">Send link</button></div>
+</div></div>
+<div class="modal" id="edModal"><div class="mbox wide">
+  <button class="dclose" id="edClose" title="Close">×</button><h3>Editors</h3>
+  <h3 class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;margin-top:18px">Requests waiting for you</h3>
+  <div class="elist" id="edReqs"></div>
+  <h3 class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;margin-top:18px">Can edit</h3>
+  <div class="elist" id="edList"></div>
+  <label>Add an editor directly</label>
+  <div class="row"><input id="edEmail" type="email" placeholder="their.email@example.com"><button class="pri" id="edAdd" style="flex:0 0 auto">Add</button></div>
 </div></div>
 <div class="toast" id="toast"></div>
 
@@ -799,7 +814,7 @@ function act(fn) {
 const SUPABASE_URL = 'https://iyizpsoiqbbmrrhpqrxr.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_RKSlCOpgpwjYG0dYmZb4Cg_cQzIlzSj';
 const SHARED = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
-let sb = null, USER = null, IS_EDITOR = false, LOADED = false, reloadT = null, pushing = Promise.resolve();
+let sb = null, USER = null, IS_EDITOR = false, IS_OWNER = false, REQ_PENDING = false, reqPoll = null, LOADED = false, reloadT = null, pushing = Promise.resolve();
 const canEdit = () => !SHARED || IS_EDITOR;
 function setCloud(state, msg) { const c = $('#cloud'); c.className = 'cloud ' + state; c.textContent = msg; }
 // A change = diff of the tree before and after; only changed rows are sent.
@@ -838,12 +853,21 @@ async function reloadCloud() {
   renderAll();
 }
 async function setUser(u) {
-  USER = u; IS_EDITOR = false;
-  if (u) { const { data } = await sb.from('editors').select('email').eq('email', (u.email || '').toLowerCase()); IS_EDITOR = !!(data && data.length); }
+  USER = u; IS_EDITOR = IS_OWNER = REQ_PENDING = false;
+  if (u) {
+    const em = (u.email || '').toLowerCase();
+    const { data } = await sb.from('editors').select('email,role').eq('email', em);
+    IS_EDITOR = !!(data && data.length); IS_OWNER = IS_EDITOR && data[0].role === 'owner';
+    if (!IS_EDITOR) { const r = await sb.from('edit_requests').select('email').eq('email', em); REQ_PENDING = !!(r.data && r.data.length); }
+  }
+  // While a request is waiting, re-check now and then so the page unlocks by itself once approved.
+  clearInterval(reqPoll); if (REQ_PENDING) reqPoll = setInterval(() => setUser(USER), 30000);
   document.body.classList.toggle('ro', !canEdit());
+  document.body.classList.toggle('owner', IS_OWNER);
+  renderAccessCard(); if (IS_OWNER) refreshRequests();
   $('#btnAuth').textContent = u ? 'Sign out' : 'Sign in to edit';
   $('#btnAuth').classList.toggle('pri', !u);
-  $('#who').textContent = u ? u.email + (IS_EDITOR ? '' : ' · view only') : '';
+  $('#who').textContent = u ? u.email + (IS_OWNER ? ' · owner' : IS_EDITOR ? '' : ' · view only') : '';
   renderAll(); offerUpload();
 }
 // First editor, empty shared tree, and this browser has a tree from before → offer to upload it.
@@ -867,7 +891,49 @@ async function initShared() {
   sb.channel('tree')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'people' }, scheduleReload)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'edges' }, scheduleReload)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'edit_requests' }, () => { if (IS_OWNER) refreshRequests(); })
     .subscribe();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && USER && !IS_EDITOR) setUser(USER); });
+}
+
+/* ---------- edit access: request, approve ---------- */
+function renderAccessCard() {
+  const c = $('#accessCard'); if (!c) return;
+  if (!USER) {
+    c.innerHTML = `<h3>Shared family tree</h3><div>You're viewing the family tree. To add or change people, sign in and ask for edit access.</div>
+      <button class="pri mt" id="acSignIn">Sign in</button>`;
+    $('#acSignIn').onclick = () => $('#btnAuth').click();
+  } else if (REQ_PENDING) {
+    c.innerHTML = `<h3>Request sent</h3><div>You asked for edit access as <b>${esc(USER.email)}</b>. The family admin will approve it; this page unlocks by itself.</div>`;
+  } else {
+    c.innerHTML = `<h3>Ask to edit</h3><div>Signed in as <b>${esc(USER.email)}</b>. You can view the tree; to make changes, ask the family admin.</div>
+      <label>Who are you? (helps the admin recognise you)</label><input id="acNote" maxlength="300" placeholder="e.g. Rohit, Mahendra's son">
+      <button class="pri mt" id="acReq">Request edit access</button>`;
+    $('#acReq').onclick = async () => {
+      $('#acReq').disabled = true;
+      const { data, error } = await sb.rpc('request_edit_access', { note: $('#acNote').value });
+      if (error) { toast(error.message); $('#acReq').disabled = false; return; }
+      toast(data === 'already_editor' ? 'You can already edit' : 'Request sent'); setUser(USER);
+    };
+  }
+}
+async function refreshRequests() {
+  const [r, e] = await Promise.all([
+    sb.from('edit_requests').select('*').order('created_at'),
+    sb.from('editors').select('*').order('added_at'),
+  ]);
+  if (r.error || e.error) { toast((r.error || e.error).message); return; }
+  $('#reqBadge').textContent = r.data.length || '';
+  const when = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  $('#edReqs').innerHTML = r.data.length ? r.data.map(x => `<div><span><b>${esc(x.email)}</b><span class="note">${esc(x.note || 'No note')} · ${when(x.created_at)}</span></span>
+      <button class="pri sm" data-ap="${esc(x.email)}">Approve</button><button class="sm danger" data-rj="${esc(x.email)}">Reject</button></div>`).join('')
+    : '<div class="muted">No pending requests.</div>';
+  $('#edList').innerHTML = e.data.map(x => `<div><span>${esc(x.email)}${x.role === 'owner' ? ' <span class="tag">owner</span>' : ''}</span>
+      ${x.role === 'owner' ? '' : `<button class="sm danger" data-rm="${esc(x.email)}">Remove</button>`}</div>`).join('');
+  const call = async (fn, email, msg) => { const { error } = await sb.rpc(fn, { e: email }); if (error) toast(error.message); else { toast(msg); refreshRequests(); } };
+  $$('#edReqs [data-ap]').forEach(b => b.onclick = () => call('approve_request', b.dataset.ap, 'Approved: ' + b.dataset.ap + ' can now edit'));
+  $$('#edReqs [data-rj]').forEach(b => b.onclick = () => { if (confirm('Reject ' + b.dataset.rj + '?')) call('reject_request', b.dataset.rj, 'Request rejected'); });
+  $$('#edList [data-rm]').forEach(b => b.onclick = () => { if (confirm('Stop ' + b.dataset.rm + ' from editing?')) call('remove_editor', b.dataset.rm, 'Removed'); });
 }
 const label = id => { const p = P(id); return p.name + (p.by ? ' (' + p.by + ')' : ''); };
 
@@ -1200,6 +1266,14 @@ $$('#mnav button').forEach(b => b.onclick = () => setView(b.dataset.v));
 setView(['tools', 'list'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'tree');
 
 $('#btnAuth').onclick = async () => { if (USER) { await sb.auth.signOut(); return; } $('#login').classList.add('on'); $('#loginEmail').focus(); };
+$('#btnEditors').onclick = () => { $('#edModal').classList.add('on'); refreshRequests(); };
+$('#edClose').onclick = () => $('#edModal').classList.remove('on');
+$('#edModal').onclick = e => { if (e.target.id === 'edModal') $('#edModal').classList.remove('on'); };
+$('#edAdd').onclick = async () => {
+  const email = $('#edEmail').value.trim(); if (!email) return;
+  const { error } = await sb.rpc('add_editor', { e: email });
+  if (error) toast(error.message); else { toast(email + ' can now edit'); $('#edEmail').value = ''; refreshRequests(); }
+};
 $('#loginCancel').onclick = () => $('#login').classList.remove('on');
 $('#login').onclick = e => { if (e.target.id === 'login') $('#login').classList.remove('on'); };
 $('#loginGo').onclick = async () => {

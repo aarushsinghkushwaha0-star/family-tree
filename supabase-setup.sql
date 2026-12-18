@@ -57,5 +57,81 @@ do $$ begin
   alter publication supabase_realtime add table people, edges;
 exception when duplicate_object then null; end $$;
 
--- ► Add yourself (and later anyone else who should edit). Use lower case.
-insert into editors (email) values ('YOUR-EMAIL@example.com') on conflict do nothing;
+-- ===== Edit-access requests, approved by the owner =====
+alter table editors add column if not exists role text not null default 'editor';
+alter table editors add column if not exists added_at timestamptz not null default now();
+do $$ begin
+  alter table editors add constraint editors_role_check check (role in ('owner', 'editor'));
+exception when duplicate_object then null; end $$;
+
+create table if not exists edit_requests (
+  email      text primary key,
+  note       text,
+  created_at timestamptz not null default now()
+);
+alter table edit_requests enable row level security;
+
+create or replace function is_owner() returns boolean
+  language sql stable security definer set search_path = public
+as $$ select exists (select 1 from editors where email = lower(auth.jwt() ->> 'email') and role = 'owner') $$;
+
+-- Owner sees everyone; others see only their own row / request.
+drop policy if exists "owner sees editors" on editors;
+create policy "owner sees editors" on editors for select to authenticated using (is_owner());
+drop policy if exists "see own or all requests" on edit_requests;
+create policy "see own or all requests" on edit_requests for select to authenticated
+  using (email = lower(auth.jwt() ->> 'email') or is_owner());
+
+-- All changes go through these functions, which check who is calling.
+create or replace function request_edit_access(note text default null) returns text
+  language plpgsql security definer set search_path = public as $$
+declare e text := lower(auth.jwt() ->> 'email');
+begin
+  if coalesce(e, '') = '' then raise exception 'Sign in first'; end if;
+  if exists (select 1 from editors where email = e) then return 'already_editor'; end if;
+  insert into edit_requests (email, note) values (e, left(nullif(trim(note), ''), 300))
+    on conflict (email) do update set note = excluded.note, created_at = now();
+  return 'requested';
+end $$;
+
+create or replace function approve_request(e text) returns void
+  language plpgsql security definer set search_path = public as $$
+begin
+  if not is_owner() then raise exception 'Only the owner can approve editors'; end if;
+  insert into editors (email) values (lower(trim(e))) on conflict do nothing;
+  delete from edit_requests where email = lower(trim(e));
+end $$;
+
+create or replace function reject_request(e text) returns void
+  language plpgsql security definer set search_path = public as $$
+begin
+  if not is_owner() then raise exception 'Only the owner can reject requests'; end if;
+  delete from edit_requests where email = lower(trim(e));
+end $$;
+
+create or replace function add_editor(e text) returns void
+  language plpgsql security definer set search_path = public as $$
+begin
+  if not is_owner() then raise exception 'Only the owner can add editors'; end if;
+  if lower(trim(e)) !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then raise exception 'That does not look like an email address'; end if;
+  insert into editors (email) values (lower(trim(e))) on conflict do nothing;
+  delete from edit_requests where email = lower(trim(e));
+end $$;
+
+create or replace function remove_editor(e text) returns void
+  language plpgsql security definer set search_path = public as $$
+begin
+  if not is_owner() then raise exception 'Only the owner can remove editors'; end if;
+  delete from editors where email = lower(trim(e)) and role <> 'owner';
+end $$;
+
+revoke execute on function request_edit_access(text), approve_request(text), reject_request(text), add_editor(text), remove_editor(text), is_owner() from public, anon;
+grant execute on function request_edit_access(text), approve_request(text), reject_request(text), add_editor(text), remove_editor(text), is_owner() to authenticated;
+grant select on edit_requests to authenticated;
+
+do $$ begin
+  alter publication supabase_realtime add table edit_requests;
+exception when duplicate_object then null; end $$;
+
+-- ► Make yourself the owner (lower case). The owner approves everyone else from the page's Editors panel.
+insert into editors (email, role) values ('YOUR-EMAIL@example.com', 'owner') on conflict (email) do update set role = 'owner';
