@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kutumb — Family Tree</title>
+<style>
+:root{--bg:#f5f6f8;--panel:#fff;--ink:#1c2230;--mute:#6b7385;--line:#e4e7ed;--acc:#4f46e5;--acc2:#eef0ff;--m:#2563eb;--f:#db2777;--ok:#059669;--bad:#dc2626}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+header{display:flex;align-items:center;gap:14px;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line);height:56px}
+header h1{font-size:18px;margin:0;letter-spacing:-.01em}
+header .sub{color:var(--mute);font-size:12px}
+header .sp{flex:1}
+.search{position:relative;width:260px}
+.search .dd{position:absolute;top:36px;left:0;right:0;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.08);z-index:20;display:none;max-height:300px;overflow:auto}
+.search .dd div{padding:7px 10px;cursor:pointer}.search .dd div:hover{background:var(--acc2)}
+button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 12px;cursor:pointer;color:var(--ink)}
+button:hover{background:#f3f4f7}
+button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+button.pri:hover{background:#4338ca}
+button.danger{color:var(--bad)}
+button.sm{padding:3px 8px;font-size:12px}
+.layout{display:grid;grid-template-columns:350px 1fr;height:calc(100vh - 56px)}
+aside{overflow:auto;padding:14px;border-right:1px solid var(--line);background:#fafbfc}
+.card{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px;background:#fff}
+.card h3{margin:0 0 8px;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);font-weight:600}
+label{display:block;font-size:12px;color:var(--mute);margin:8px 0 3px}
+input,select{width:100%;font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+input:focus,select:focus{outline:2px solid var(--acc2);border-color:var(--acc)}
+.row{display:flex;gap:8px;align-items:end}.row>*{flex:1}
+.mt{margin-top:10px}
+main{display:grid;grid-template-rows:auto 1fr 280px;overflow:hidden;min-width:0}
+.toolbar{display:flex;gap:10px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+.toolbar select{width:auto}
+.toolbar .lg{display:flex;gap:12px;color:var(--mute);font-size:12px;margin-left:auto;align-items:center}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+#treeWrap{overflow:auto;background:radial-gradient(#e6e8ee 1px,transparent 1px) 0 0/18px 18px}
+#treeWrap svg{display:block}
+.node{cursor:pointer}
+.node rect.bg{fill:#fff;stroke:#d9dde5}
+.node:hover rect.bg{stroke:var(--acc)}
+.node.sel rect.bg{stroke:var(--acc);stroke-width:2}
+.node.me rect.bg{fill:#f5f4ff;stroke:var(--acc);stroke-width:2.5}
+.node text{font-size:12.5px;fill:var(--ink)}
+.node text.s{font-size:11px;fill:var(--mute)}
+.node text.r{font-size:11.5px;fill:var(--acc);font-weight:600}
+.empty{padding:60px;text-align:center;color:var(--mute)}
+.bottom{border-top:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;gap:4px;padding:6px 10px 0;border-bottom:1px solid var(--line)}
+.tabs button{border:none;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--mute);padding:7px 12px}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--acc);font-weight:600}
+.tabbody{overflow:auto;padding:10px 14px;flex:1}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{text-align:left;color:var(--mute);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;position:sticky;top:-10px;background:#fff}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.t{font-weight:600;color:var(--acc)}
+.pill{display:inline-block;background:#f1f2f6;border-radius:99px;padding:1px 8px;margin:1px 3px 1px 0;font-size:11.5px;color:#444}
+.pill.c{cursor:pointer}.pill.c:hover{background:var(--acc2)}
+.res{background:var(--acc2);border-radius:10px;padding:10px 12px;margin-top:10px}
+.res .big{font-size:20px;font-weight:700;color:var(--acc)}
+.res .en{color:var(--mute);font-size:12.5px}
+.res code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+.muted{color:var(--mute);font-size:12px}
+.rel-list div{display:flex;justify-content:space-between;align-items:center;padding:3px 0;border-bottom:1px dashed var(--line)}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1c2230;color:#fff;padding:9px 16px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none;z-index:50}
+.toast.on{opacity:1}
+.lvl{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
+.bn{border:1px solid var(--line);border-radius:6px;padding:3px 6px;font-family:ui-monospace,monospace;font-size:11px;background:#fafbff;max-width:420px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bn.leaf{background:#f3fbf7}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.stat{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.stat b{display:block;font-size:13px}.stat span{color:var(--mute);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🌳 Kutumb</h1><span class="sub">Family tree · Indian kinship (UP / Bihar)</span>
+  <span class="sp"></span>
+  <div class="search"><input id="q" placeholder="Search people…" autocomplete="off"><div class="dd" id="qdd"></div></div>
+  <button id="btnSample">Load sample family</button>
+  <button id="btnExport">Export</button>
+  <button id="btnImport">Import</button>
+  <button id="btnClear" class="danger">Clear</button>
+  <input type="file" id="file" accept=".json" hidden>
+</header>
+
+<div class="layout">
+<aside>
+  <div class="card" id="detail" style="display:none"></div>
+
+  <div class="card">
+    <h3>Add person</h3>
+    <label>Name</label><input id="apName" placeholder="e.g. Ramesh Singh">
+    <div class="row">
+      <div><label>Gender</label><select id="apGender"><option value="M">Male</option><option value="F">Female</option></select></div>
+      <div><label>Birth year</label><input id="apYear" type="number" placeholder="optional"></div>
+    </div>
+    <div class="row">
+      <div><label>is the</label><select id="apRel">
+        <option value="">— no relation —</option><option>father</option><option>mother</option><option>son</option><option>daughter</option>
+        <option>husband</option><option>wife</option><option>brother</option><option>sister</option></select></div>
+      <div><label>of</label><select id="apOf" class="people"></select></div>
+    </div>
+    <div id="apOtherWrap" style="display:none"><label>other parent</label><select id="apOther"></select></div>
+    <button class="pri mt" id="apAdd">Add</button>
+    <div class="muted mt">Birth year decides elder/younger (Tau vs Chacha, Jeth vs Devar…).</div>
+  </div>
+
+  <div class="card">
+    <h3>Link two people</h3>
+    <select id="lnA" class="people"></select>
+    <div class="row mt">
+      <div><select id="lnRel"><option value="parent">is parent of</option><option value="child">is child of</option><option value="spouse">is spouse of</option><option value="sibling">is sibling of</option></select></div>
+      <div id="lnStatusWrap" style="display:none"><select id="lnStatus"><option value="married">married</option><option value="divorced">divorced</option><option value="widowed">widowed</option></select></div>
+    </div>
+    <select id="lnB" class="people mt"></select>
+    <button class="pri mt" id="lnGo">Link</button>
+  </div>
+
+  <div class="card">
+    <h3>Ask: what is B to A?</h3>
+    <label>A (you / perspective)</label><select id="askA" class="people"></select>
+    <label>B</label><select id="askB" class="people"></select>
+    <button class="pri mt" id="askGo">Find relation</button>
+    <div id="askOut"></div>
+  </div>
+
+  <div class="card">
+    <h3>Find by relation name</h3>
+    <label>Whose?</label><select id="fdA" class="people"></select>
+    <label>Relation (any synonym: phupha, saddu, bhauji, jamai…)</label>
+    <input id="fdQ" placeholder="e.g. chachi" autocomplete="off">
+    <div id="fdSug" class="mt"></div>
+    <div id="fdOut"></div>
+  </div>
+</aside>
+
+<main>
+  <div class="toolbar">
+    <span class="muted">View as</span><select id="viewAs" class="people"></select>
+    <button class="sm" id="zIn">＋</button><button class="sm" id="zOut">－</button><button class="sm" id="zFit">Fit</button>
+    <div class="lg"><span><i class="dot" style="background:var(--m)"></i>male</span><span><i class="dot" style="background:var(--f)"></i>female</span>
+      <span>── married</span><span>- - divorced</span><span>··· widowed</span></div>
+  </div>
+  <div id="treeWrap"></div>
+  <div class="bottom">
+    <div class="tabs">
+      <button data-t="rel" class="on">Relations</button>
+      <button data-t="dict">Dictionary</button>
+      <button data-t="idx">B+ tree indexes</button>
+    </div>
+    <div class="tabbody" id="tabBody"></div>
+  </div>
+</main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ======================================================================
+   CORE  —  B+ tree, indexed store, kinship engine (no DOM below here)
+   ====================================================================== */
+
+/* ---------- B+ tree (string keys) ----------
+   Internal node: keys k0..k(m-1), children c0..cm. Child i holds keys in [k(i-1), k(i)).
+   Leaves are linked left→right, so range / prefix scans are O(log n + k).
+   Deletes are lazy (no rebalancing) — routing stays correct, leaves may thin out. */
+class BPlusTree {
+  constructor(name, order = 8) { this.name = name; this.order = order; this.clear(); }
+  clear() { this.root = { leaf: true, keys: [], vals: [], next: null }; this.size = 0; }
+  static lb(a, k) { let lo = 0, hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] < k) lo = m + 1; else hi = m; } return lo; }
+  static ub(a, k) { let lo = 0, hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] <= k) lo = m + 1; else hi = m; } return lo; }
+  leafFor(k) { let n = this.root; while (!n.leaf) n = n.children[BPlusTree.ub(n.keys, k)]; return n; }
+  get(k) { const n = this.leafFor(k), i = BPlusTree.lb(n.keys, k); return i < n.keys.length && n.keys[i] === k ? n.vals[i] : undefined; }
+  has(k) { return this.get(k) !== undefined; }
+  insert(k, v) {
+    const s = this._ins(this.root, k, v);
+    if (s) this.root = { leaf: false, keys: [s.key], children: [this.root, s.node] };
+  }
+  _ins(n, k, v) {
+    if (n.leaf) {
+      const i = BPlusTree.lb(n.keys, k);
+      if (i < n.keys.length && n.keys[i] === k) { n.vals[i] = v; return null; }
+      n.keys.splice(i, 0, k); n.vals.splice(i, 0, v); this.size++;
+      if (n.keys.length < this.order) return null;
+      const mid = n.keys.length >> 1;
+      const nn = { leaf: true, keys: n.keys.splice(mid), vals: n.vals.splice(mid), next: n.next };
+      n.next = nn;
+      return { key: nn.keys[0], node: nn };
+    }
+    const i = BPlusTree.ub(n.keys, k);
+    const s = this._ins(n.children[i], k, v);
+    if (!s) return null;
+    n.keys.splice(i, 0, s.key); n.children.splice(i + 1, 0, s.node);
+    if (n.children.length <= this.order) return null;
+    const mid = n.keys.length >> 1, up = n.keys[mid];
+    const nn = { leaf: false, keys: n.keys.splice(mid + 1), children: n.children.splice(mid + 1) };
+    n.keys.pop();
+    return { key: up, node: nn };
+  }
+  delete(k) {
+    const n = this.leafFor(k), i = BPlusTree.lb(n.keys, k);
+    if (i < n.keys.length && n.keys[i] === k) { n.keys.splice(i, 1); n.vals.splice(i, 1); this.size--; return true; }
+    return false;
+  }
+  *range(lo, hi) {   // lo inclusive, hi exclusive
+    let n = this.leafFor(lo), i = BPlusTree.lb(n.keys, lo);
+    while (n) {
+      for (; i < n.keys.length; i++) { if (hi !== undefined && n.keys[i] >= hi) return; yield [n.keys[i], n.vals[i]]; }
+      n = n.next; i = 0;
+    }
+  }
+  prefix(p) { return this.range(p, p + '\uffff'); }
+  *entries() { yield* this.range(''); }
+  levels() { const out = []; let lvl = [this.root]; while (lvl.length) { out.push(lvl); lvl = lvl.flatMap(n => n.leaf ? [] : n.children); } return out; }
+  stats() { const L = this.levels(); return { size: this.size, height: L.length, nodes: L.reduce((a, l) => a + l.length, 0), leaves: L[L.length - 1].length, order: this.order }; }
+}
+
+/* ---------- Indexed store ----------
+   people : id → person
+   names  : lower(name) \x01 id → id          (sorted listing + prefix search)
+   edges  : a|TYPE|b → data                    (adjacency; prefix "a|PAR|" = a's parents)
+            PAR (a's parent is b), CHI (a's child is b), SPO (spouse, {status}), SIB (explicit sibling)
+   rules  : path code → kinship entry          ("F.yB.W" → Chachi)
+   syn    : norm(word) | canonical → canonical (synonym lookup + autocomplete) */
+const DB = {
+  people: new BPlusTree('people', 16), names: new BPlusTree('names', 16), edges: new BPlusTree('edges', 16),
+  rules: new BPlusTree('rules', 16), syn: new BPlusTree('synonyms', 16), seq: 1,
+};
+const P = id => DB.people.get(id);
+const gender = id => P(id).gender;
+const scan = pre => { const o = []; for (const [k, v] of DB.edges.prefix(pre)) o.push({ id: k.slice(pre.length), v }); return o; };
+const parentsOf = id => scan(id + '|PAR|').map(x => x.id);
+const childrenOf = id => scan(id + '|CHI|').map(x => x.id);
+const spousesOf = id => scan(id + '|SPO|').map(x => ({ id: x.id, status: x.v.status }));
+const xsibsOf = id => scan(id + '|SIB|').map(x => x.id);
+function siblingsOf(id) {
+  const s = new Set(xsibsOf(id));
+  for (const p of parentsOf(id)) for (const c of childrenOf(p)) s.add(c);
+  s.delete(id); return [...s];
+}
+function isHalf(a, b) { const pa = parentsOf(a), pb = parentsOf(b); return pa.length === 2 && pb.length === 2 && pa.filter(x => pb.includes(x)).length === 1; }
+function allIds() { const o = []; for (const [, id] of DB.names.entries()) o.push(id); return o; }  // sorted by name
+
+function addPerson(name, g, by) {
+  name = (name || '').trim(); if (!name) throw Error('Name is required');
+  const id = 'p' + DB.seq++;
+  const p = { id, name, gender: g === 'F' ? 'F' : 'M', by: by ? +by : null };
+  DB.people.insert(id, p); DB.names.insert(name.toLowerCase() + '\x01' + id, id);
+  return id;
+}
+function updatePerson(id, { name, gender: g, by }) {
+  const p = P(id);
+  if (name && name.trim() !== p.name) { DB.names.delete(p.name.toLowerCase() + '\x01' + id); p.name = name.trim(); DB.names.insert(p.name.toLowerCase() + '\x01' + id, id); }
+  if (g) p.gender = g; p.by = by ? +by : null;
+}
+function deletePerson(id) {
+  const p = P(id); const own = [...DB.edges.prefix(id + '|')].map(([k]) => k);
+  for (const k of own) { const [a, t, b] = k.split('|'); DB.edges.delete(k); DB.edges.delete(b + '|' + ({ PAR: 'CHI', CHI: 'PAR' }[t] || t) + '|' + a); }
+  DB.names.delete(p.name.toLowerCase() + '\x01' + id); DB.people.delete(id);
+}
+function isAncestor(a, d) {          // is a an ancestor of d?
+  const st = [d], seen = new Set();
+  while (st.length) { const u = st.pop(); for (const p of parentsOf(u)) { if (p === a) return true; if (!seen.has(p)) { seen.add(p); st.push(p); } } }
+  return false;
+}
+function linkParent(child, parent, propagate = true) {
+  if (child === parent) throw Error('A person cannot be their own parent');
+  const ps = parentsOf(child);
+  if (ps.includes(parent)) return;
+  if (ps.length >= 2) throw Error(P(child).name + ' already has two parents');
+  if (isAncestor(child, parent)) throw Error('That would create a loop in the tree');
+  DB.edges.insert(child + '|PAR|' + parent, 1); DB.edges.insert(parent + '|CHI|' + child, 1);
+  const now = parentsOf(child);
+  if (now.length === 2 && !DB.edges.has(now[0] + '|SPO|' + now[1])) linkSpouse(now[0], now[1], 'married');
+  if (propagate) for (const s of xsibsOf(child)) if (parentsOf(s).length < 2 && !parentsOf(s).includes(parent)) { try { linkParent(s, parent, false); } catch (e) {} }
+}
+function linkSpouse(a, b, status = 'married') {
+  if (a === b) throw Error('Cannot marry oneself');
+  DB.edges.insert(a + '|SPO|' + b, { status }); DB.edges.insert(b + '|SPO|' + a, { status });
+}
+function linkSibling(a, b) {
+  if (a === b) throw Error('Pick two different people');
+  const pa = parentsOf(a), pb = parentsOf(b);
+  if (pa.length && !pb.length) { for (const p of pa) linkParent(b, p, false); return; }
+  if (pb.length && !pa.length) { for (const p of pb) linkParent(a, p, false); return; }
+  const group = new Set([a, b, ...siblingsOf(a), ...siblingsOf(b)]);
+  for (const x of group) for (const y of group) if (x !== y && !siblingsOf(x).includes(y)) DB.edges.insert(x + '|SIB|' + y, 1);
+}
+function unlink(type, a, b) {
+  const rev = { PAR: 'CHI', CHI: 'PAR' }[type] || type;
+  DB.edges.delete(a + '|' + type + '|' + b); DB.edges.delete(b + '|' + rev + '|' + a);
+}
+function addRelative(ofId, rel, name, by, otherParent) {
+  const g = ['mother', 'daughter', 'wife', 'sister'].includes(rel) ? 'F' : 'M';
+  const id = addPerson(name, g, by);
+  try {
+    if (rel === 'father' || rel === 'mother') linkParent(ofId, id);
+    else if (rel === 'son' || rel === 'daughter') { linkParent(id, ofId); if (otherParent) linkParent(id, otherParent); }
+    else if (rel === 'husband' || rel === 'wife') linkSpouse(ofId, id);
+    else if (rel === 'brother' || rel === 'sister') linkSibling(id, ofId);
+  } catch (e) { deletePerson(id); throw e; }
+  return id;
+}
+function exportData() {
+  const people = [...DB.people.entries()].map(([, p]) => p), edges = [];
+  for (const [k, v] of DB.edges.entries()) { const [a, t, b] = k.split('|'); if (t === 'PAR') edges.push([t, a, b]); else if ((t === 'SPO' || t === 'SIB') && a < b) edges.push([t, a, b, v.status]); }
+  return { app: 'kutumb', v: 1, seq: DB.seq, people, edges };
+}
+function importData(d) {
+  DB.people.clear(); DB.names.clear(); DB.edges.clear();
+  for (const p of d.people) { DB.people.insert(p.id, { ...p }); DB.names.insert(p.name.toLowerCase() + '\x01' + p.id, p.id); }
+  for (const [t, a, b, s] of d.edges) {
+    if (t === 'PAR') { DB.edges.insert(a + '|PAR|' + b, 1); DB.edges.insert(b + '|CHI|' + a, 1); }
+    else if (t === 'SPO') linkSpouse(a, b, s || 'married');
+    else if (t === 'SIB') { DB.edges.insert(a + '|SIB|' + b, 1); DB.edges.insert(b + '|SIB|' + a, 1); }
+  }
+  DB.seq = d.seq || (d.people.length + 1);
+}
+
+/* ---------- Kinship rules ----------
+   A path code is the walk from A to B, one token per hop:
+   F M (father/mother), S D (son/daughter), H W (husband/wife),
+   B Z (brother/sister) with optional e/y prefix = elder/younger than the person before it.
+   [code, primary term, synonyms, English, also-counts-as] */
+const RULES = [
+  ['F','Pita','Papa, Babuji, Bauji, Bapu, Pitaji, Abba, Pappa','Father'],
+  ['M','Mata','Maa, Mummy, Mai, Amma, Mataji, Ammi, Maiya, Mamma','Mother'],
+  ['H','Pati','Patiji, Swami, Aadmi, Saiyan, Malik, Husband','Husband'],
+  ['W','Patni','Gharwali, Mehraru, Dulhin, Biwi, Dharmpatni, Wife','Wife'],
+  ['S','Beta','Putra, Babua, Lalla, Bauwa, Son','Son'],
+  ['D','Beti','Putri, Bitiya, Babuni, Dhiya, Bachchi, Daughter','Daughter'],
+  ['eB','Bhaiya','Bade Bhaiya, Bada Bhai, Bhaiyya, Badka Bhaiya','Elder brother',['Bhai']],
+  ['yB','Chhota Bhai','Anuj, Chhotka, Chhote Bhai','Younger brother',['Bhai']],
+  ['B','Bhai','Bhrata, Brother','Brother'],
+  ['eZ','Didi','Badi Behen, Jiji, Didiya, Badki Didi','Elder sister',['Behen']],
+  ['yZ','Chhoti Behen','Bahiniya, Chhutki','Younger sister',['Behen']],
+  ['Z','Behen','Bahin, Bahan, Sister','Sister'],
+  // grandparents
+  ['F.F','Dada','Baba, Dadaji, Aaja, Babaji, Grandfather','Paternal grandfather'],
+  ['F.M','Dadi','Aaji, Dadima, Dadiji, Eia, Grandmother','Paternal grandmother'],
+  ['M.F','Nana','Nanaji, Nanu','Maternal grandfather'],
+  ['M.M','Nani','Naniji, Nanima','Maternal grandmother'],
+  ['F.F.F','Pardada','Par-dada, Parbaba, Prapitamah','Paternal great-grandfather'],
+  ['F.F.M','Pardadi','Par-dadi, Parbaaji','Paternal great-grandmother'],
+  ['M.F.F','Parnana','Par-nana','Maternal great-grandfather'],
+  ['M.F.M','Parnani','Par-nani','Maternal great-grandmother'],
+  ['F.F.eB','Bade Dada','Bade Baba, Badka Baba','Grandfather\'s elder brother',['Dada']],
+  ['F.F.yB','Chhote Dada','Chhote Baba, Chhotka Baba','Grandfather\'s younger brother',['Dada']],
+  ['F.F.B','Dada (Dada ke Bhai)','','Grandfather\'s brother',['Dada']],
+  ['F.F.B.W','Dadi (Dada ke Bhai ki Patni)','','Grandfather\'s brother\'s wife',['Dadi']],
+  ['F.F.Z','Bua Dadi','Phuphi Dadi, Fua Dadi','Grandfather\'s sister'],
+  ['M.F.B','Nana (Nana ke Bhai)','','Maternal grandfather\'s brother',['Nana']],
+  ['M.M.Z','Mausi Nani','','Maternal grandmother\'s sister',['Nani']],
+  // father's side
+  ['F.eB','Tau','Tauji, Taya, Tayaji, Bade Papa, Bade Babuji, Badka Babuji, Jetha, Bade Abba','Father\'s elder brother'],
+  ['F.yB','Chacha','Chachaji, Kaka, Kakaji, Chhote Papa, Chhotka Babuji, Chachu','Father\'s younger brother'],
+  ['F.B','Chacha / Tau','','Father\'s brother',['Chacha','Tau']],
+  ['F.eB.W','Tai','Taiji, Badi Mummy, Badi Maa, Badki Mai, Badki Amma, Jethi Maa','Father\'s elder brother\'s wife'],
+  ['F.yB.W','Chachi','Chachiji, Kaki, Chhoti Mummy, Chhotki Mai, Chhoti Maa, Chachijaan','Father\'s younger brother\'s wife'],
+  ['F.B.W','Chachi / Tai','','Father\'s brother\'s wife',['Chachi','Tai']],
+  ['F.Z','Bua','Buaji, Phuphi, Phupi, Fua, Phua, Pishi, Phupho, Fuffi','Father\'s sister'],
+  ['F.Z.H','Fufa','Phupha, Fufaji, Phuphaji, Fupha, Phoopha','Father\'s sister\'s husband'],
+  // mother's side
+  ['M.B','Mama','Mamaji, Mamu, Mamuji','Mother\'s brother'],
+  ['M.B.W','Mami','Mamiji, Maami, Mumani','Mother\'s brother\'s wife'],
+  ['M.Z','Mausi','Masi, Maasi, Mausiji, Khala','Mother\'s sister'],
+  ['M.Z.H','Mausa','Mausaji, Masad, Mausaa, Khalu','Mother\'s sister\'s husband'],
+  // step / multiple marriages
+  ['F.W','Sauteli Maa','Sautela Maa, Vimata, Chhoti Maa, Stepmother','Father\'s other wife (stepmother)'],
+  ['M.H','Sautele Pita','Sautela Baap, Sautele Papa, Stepfather','Mother\'s other husband (stepfather)'],
+  ['H.W','Sautan','Saut, Sauten, Sautin, Co-wife','Husband\'s other wife (co-wife)'],
+  ['H.S','Sautela Beta','Stepson','Husband\'s son from another marriage'],
+  ['H.D','Sauteli Beti','Stepdaughter','Husband\'s daughter from another marriage'],
+  ['W.S','Sautela Beta','Stepson','Wife\'s son from another marriage'],
+  ['W.D','Sauteli Beti','Stepdaughter','Wife\'s daughter from another marriage'],
+  // cousins
+  ['F.B.S','Chachera Bhai','Chachere Bhai, Chacha ka Beta, Cousin','Father\'s brother\'s son'],
+  ['F.eB.S','Tayera Bhai','Tauera Bhai, Tau ka Beta','Father\'s elder brother\'s son',['Chachera Bhai']],
+  ['F.B.D','Chacheri Behen','Chacha ki Beti','Father\'s brother\'s daughter'],
+  ['F.eB.D','Tayeri Behen','Taueri Behen, Tau ki Beti','Father\'s elder brother\'s daughter',['Chacheri Behen']],
+  ['F.Z.S','Fufera Bhai','Phuphera Bhai, Phupera Bhai, Bua ka Beta','Father\'s sister\'s son'],
+  ['F.Z.D','Fuferi Behen','Phupheri Behen, Bua ki Beti','Father\'s sister\'s daughter'],
+  ['M.B.S','Mamera Bhai','Mamere Bhai, Mama ka Beta','Mother\'s brother\'s son'],
+  ['M.B.D','Mameri Behen','Mama ki Beti','Mother\'s brother\'s daughter'],
+  ['M.Z.S','Mausera Bhai','Mausere Bhai, Masera Bhai, Mausi ka Beta','Mother\'s sister\'s son'],
+  ['M.Z.D','Mauseri Behen','Maseri Behen, Mausi ki Beti','Mother\'s sister\'s daughter'],
+  // siblings' families
+  ['eB.W','Bhabhi','Bhauji, Bhaujai, Bhabhiji, Bhabi, Bhaujiya','Elder brother\'s wife'],
+  ['yB.W','Bhayahu','Chhoti Bhabhi, Bhabhu, Bhavah, Anuj-vadhu','Younger brother\'s wife',['Bhabhi']],
+  ['B.W','Bhabhi','Bhauji, Bhabhiji','Brother\'s wife'],
+  ['eZ.H','Jija','Jijaji, Jiju, Jeeja, Bahnoi, Behnoi','Elder sister\'s husband'],
+  ['yZ.H','Bahnoi','Behnoi, Bahnoiji, Chhote Jija','Younger sister\'s husband',['Jija']],
+  ['Z.H','Jija / Bahnoi','','Sister\'s husband',['Jija','Bahnoi']],
+  ['B.S','Bhatija','Bhatijwa, Bhatije, Nephew','Brother\'s son'],
+  ['B.D','Bhatiji','Bhatijiya, Niece','Brother\'s daughter'],
+  ['Z.S','Bhanja','Bhagina, Bhanjwa, Bhaanja, Nephew','Sister\'s son'],
+  ['Z.D','Bhanji','Bhagini, Bhanjiya, Niece','Sister\'s daughter'],
+  ['H.B.S','Bhatija','','Husband\'s brother\'s son'],
+  ['H.B.D','Bhatiji','','Husband\'s brother\'s daughter'],
+  ['H.Z.S','Bhanja','','Husband\'s sister\'s son'],
+  ['H.Z.D','Bhanji','','Husband\'s sister\'s daughter'],
+  ['B.S.W','Bhatija Bahu','Bhatohu, Bhatij-bahu','Brother\'s son\'s wife'],
+  ['B.D.H','Bhatiji Damad','Bhatij-jamai','Brother\'s daughter\'s husband'],
+  ['Z.S.W','Bhanja Bahu','Bhanj-bahu','Sister\'s son\'s wife'],
+  ['Z.D.H','Bhanji Damad','Bhanj-jamai','Sister\'s daughter\'s husband'],
+  // husband's family (wife's view)
+  ['H.eB','Jeth','Jethji, Jethji, Bhasur, Bhaisaheb','Husband\'s elder brother'],
+  ['H.yB','Devar','Dewar, Devarji, Lala, Lalaji, Babua','Husband\'s younger brother'],
+  ['H.B','Devar / Jeth','','Husband\'s brother',['Devar','Jeth']],
+  ['H.eB.W','Jethani','Jithani, Jethaniji','Husband\'s elder brother\'s wife'],
+  ['H.yB.W','Devrani','Dewrani, Devraniji','Husband\'s younger brother\'s wife'],
+  ['H.B.W','Devrani / Jethani','','Husband\'s brother\'s wife',['Devrani','Jethani']],
+  ['H.Z','Nanad','Nanand, Nand, Nanadiya, Nanadji, Nanadrani','Husband\'s sister'],
+  ['H.Z.H','Nandoi','Nandoyi, Nandoiji, Nandoi ji','Husband\'s sister\'s husband'],
+  // wife's family (husband's view)
+  ['W.B','Saala','Sala, Saalaji, Salaji, Saale saheb, Brother-in-law','Wife\'s brother'],
+  ['W.B.W','Salhaj','Sarhaj, Salaj, Salahaj','Wife\'s brother\'s wife'],
+  ['W.Z','Saali','Sali, Saliji, Saali ji, Sister-in-law','Wife\'s sister'],
+  ['W.Z.H','Saddu','Sadhu, Saadu, Saddo, Sadu, Sarhu, Sadhu bhai, Saddu bhai, Co-brother, Sadhoo','Wife\'s sister\'s husband'],
+  // children's families
+  ['S.W','Bahu','Putohu, Patohu, Putohiya, Vadhu, Bahuriya, Bahurani, Daughter-in-law','Son\'s wife'],
+  ['D.H','Damad','Jamai, Jamaai, Damaad, Jamaiji, Pahuna, Pahun, Son-in-law','Daughter\'s husband'],
+  ['S.W.F','Samdhi','Samdhiji, Samadhi','Son\'s father-in-law'],
+  ['S.W.M','Samdhan','Samdhin, Samdhanji','Son\'s mother-in-law'],
+  ['D.H.F','Samdhi','Samdhiji','Daughter\'s father-in-law'],
+  ['D.H.M','Samdhan','Samdhin','Daughter\'s mother-in-law'],
+  ['S.S','Pota','Pautra, Potwa, Grandson','Son\'s son'],
+  ['S.D','Poti','Pautri, Potiya, Granddaughter','Son\'s daughter'],
+  ['D.S','Navasa','Nati, Naati, Nawasa, Dohta, Dauhitra, Natiya','Daughter\'s son'],
+  ['D.D','Navasi','Natin, Natini, Nawasi, Dohti, Natiniya','Daughter\'s daughter'],
+  ['S.S.S','Parpota','Prapautra','Great-grandson (son\'s line)'],
+  ['S.S.D','Parpoti','Prapautri','Great-granddaughter (son\'s line)'],
+  ['S.S.W','Pot-bahu','Potohu, Pota Bahu','Grandson\'s wife'],
+  ['S.D.H','Poti Damad','Pot-jamai','Granddaughter\'s husband'],
+  ['D.S.W','Nati Bahu','Navasa Bahu','Daughter\'s son\'s wife'],
+  ['D.D.H','Natin Damad','Navasi Damad','Daughter\'s daughter\'s husband'],
+];
+// Spouse's relatives — same words whether it is the husband's or the wife's side.
+const IN_LAW_TEMPLATES = [
+  ['X.F','Sasur','Sasurji, Sasur ji, Shvashur, Father-in-law','Spouse\'s father'],
+  ['X.M','Saas','Saasu, Sasu, Saasuma, Saasuji, Mother-in-law','Spouse\'s mother'],
+  ['X.F.F','Dada Sasur','Ajiya Sasur, Dadiya Sasur','Spouse\'s paternal grandfather'],
+  ['X.F.M','Dadi Saas','Ajiya Saas, Dadiya Saas','Spouse\'s paternal grandmother'],
+  ['X.M.F','Nana Sasur','Naniya Sasur','Spouse\'s maternal grandfather'],
+  ['X.M.M','Nani Saas','Naniya Saas','Spouse\'s maternal grandmother'],
+  ['X.F.yB','Chachiya Sasur','Chacha Sasur, Kaka Sasur','Spouse\'s father\'s younger brother'],
+  ['X.F.eB','Tau Sasur','Badka Sasur, Taiya Sasur','Spouse\'s father\'s elder brother'],
+  ['X.F.B','Chachiya Sasur','Chacha Sasur','Spouse\'s father\'s brother'],
+  ['X.F.yB.W','Chachiya Saas','Chachi Saas, Kaki Saas','Spouse\'s father\'s younger brother\'s wife'],
+  ['X.F.eB.W','Tai Saas','Badki Saas','Spouse\'s father\'s elder brother\'s wife'],
+  ['X.F.B.W','Chachiya Saas','Chachi Saas','Spouse\'s father\'s brother\'s wife'],
+  ['X.F.Z','Phuphiya Saas','Bua Saas, Fufiya Saas','Spouse\'s father\'s sister'],
+  ['X.F.Z.H','Phuphiya Sasur','Fufa Sasur','Spouse\'s father\'s sister\'s husband'],
+  ['X.M.B','Mamiya Sasur','Mama Sasur','Spouse\'s mother\'s brother'],
+  ['X.M.B.W','Mamiya Saas','Mami Saas','Spouse\'s mother\'s brother\'s wife'],
+  ['X.M.Z','Mausiya Saas','Mausi Saas','Spouse\'s mother\'s sister'],
+  ['X.M.Z.H','Mausiya Sasur','Mausa Sasur','Spouse\'s mother\'s sister\'s husband'],
+];
+
+function norm(s) {
+  s = (s || '').toLowerCase().replace(/[^a-z]/g, '').replace(/ph/g, 'f').replace(/w/g, 'v').replace(/(.)\1+/g, '$1');
+  if (s.length > 4 && s.endsWith('ji')) s = s.slice(0, -2);
+  return s;
+}
+function addRule(k, t, syn, en, also) {
+  const e = { k, t, syn: syn ? syn.split(',').map(x => x.trim()).filter(Boolean) : [], en, also: also || [] };
+  DB.rules.insert(k, e);
+  for (const w of [t, ...e.syn, en]) { const n = norm(w); if (n) DB.syn.insert(n + '|' + t, t); }
+}
+(function buildRules() {
+  for (const r of RULES) addRule(...r);
+  for (const [k, ...rest] of IN_LAW_TEMPLATES) for (const X of ['H', 'W']) {
+    const en = rest[2].replace('Spouse', X === 'H' ? 'Husband' : 'Wife');
+    addRule(k.replace('X', X), rest[0], rest[1], en);
+  }
+})();
+
+/* ---------- Kinship engine ---------- */
+function cmpAge(a, b) { const x = P(a).by, y = P(b).by; if (x == null || y == null || x === y) return 0; return x < y ? 1 : -1; } // 1 → a older
+function neighbors(id) {
+  const out = [];
+  for (const p of parentsOf(id)) out.push({ to: p, t: gender(p) === 'M' ? 'F' : 'M' });
+  for (const s of siblingsOf(id)) { const o = cmpAge(s, id); out.push({ to: s, t: (o > 0 ? 'e' : o < 0 ? 'y' : '') + (gender(s) === 'M' ? 'B' : 'Z'), half: isHalf(s, id) }); }
+  for (const c of childrenOf(id)) out.push({ to: c, t: gender(c) === 'M' ? 'S' : 'D' });
+  for (const s of spousesOf(id)) out.push({ to: s.id, t: gender(s.id) === 'M' ? 'H' : 'W', status: s.status });
+  return out;
+}
+// One BFS gives the shortest kinship path from A to everyone in A's family.
+function bfsFrom(a) {
+  const prev = new Map([[a, null]]), q = [a];
+  for (let i = 0; i < q.length; i++) { const u = q[i]; for (const e of neighbors(u)) if (!prev.has(e.to)) { prev.set(e.to, { from: u, e }); q.push(e.to); } }
+  return prev;
+}
+function pathTo(prev, b) { if (!prev.has(b)) return null; const st = []; let c = b; while (prev.get(c)) { const { from, e } = prev.get(c); st.unshift(e); c = from; } return st; }
+
+const strip = toks => toks.map(t => t.replace(/^[ey]/, ''));
+function lookup(toks) { return DB.rules.get(toks.join('.')) || DB.rules.get(strip(toks).join('.')); }
+const HI = { F: 'Pita', M: 'Mata', H: 'Pati', W: 'Patni', S: 'Beta', D: 'Beti', B: 'Bhai', eB: 'Bade Bhai', yB: 'Chhote Bhai', Z: 'Behen', eZ: 'Badi Behen', yZ: 'Chhoti Behen' };
+const EN = { F: 'father', M: 'mother', H: 'husband', W: 'wife', S: 'son', D: 'daughter', B: 'brother', eB: 'elder brother', yB: 'younger brother', Z: 'sister', eZ: 'elder sister', yZ: 'younger sister' };
+const tokG = t => /[FHSB]$/.test(t) ? 'M' : 'F';
+const OBL = /^(Beta|Bhatija|Bhanja|Saala|Pota|Navasa|Chhota|Bada|Chachera|Tayera|Fufera|Mamera|Mausera|Sautela|Parpota)$/;
+const obl = w => w.split(' ').map(x => OBL.test(x) ? x.slice(0, -1) + 'e' : x).join(' ');
+function composeHi(words) {   // [{w,g}] → "Chacha ke Bete ki Patni"
+  let s = '';
+  for (let i = 0; i < words.length; i++) {
+    if (i === words.length - 1) { s += words[i].w; break; }
+    const nx = words[i + 1], last = i + 1 === words.length - 1;
+    s += obl(words[i].w) + ' ' + (nx.g === 'F' ? 'ki' : last ? 'ka' : 'ke') + ' ';
+  }
+  return s;
+}
+function describe(a, b, steps) {
+  if (a === b) return { term: 'Self (Swayam)', syn: [], en: 'Same person', code: '—', gen: 0 };
+  if (!steps) return null;
+  const toks = steps.map(s => s.t), code = toks.join('.');
+  let ent = lookup(toks), term, syn = [], also = [];
+  if (ent) { term = ent.t; syn = ent.syn; also = ent.also; }
+  else {
+    for (let k = toks.length - 1; k >= 1 && !term; k--) {
+      const pe = lookup(toks.slice(0, k));
+      if (pe) term = composeHi([{ w: pe.t, g: tokG(toks[k - 1]) }, ...toks.slice(k).map(t => ({ w: HI[t], g: tokG(t) }))]);
+    }
+    if (!term) term = composeHi(toks.map(t => ({ w: HI[t], g: tokG(t) })));
+  }
+  let en = toks.map(t => EN[t]).join('\'s '); en = en[0].toUpperCase() + en.slice(1);
+  const notes = [];
+  if (steps.length === 1 && steps[0].half) { term = (gender(b) === 'M' ? 'Sautela ' : 'Sauteli ') + term; en = 'Half-' + en.toLowerCase(); notes.push('shares only one parent'); }
+  const sp = steps.find(s => s.status && s.status !== 'married');
+  if (sp) notes.push(sp.status === 'divorced' ? 'via a divorced marriage' : 'via a widowed marriage');
+  const gen = toks.reduce((g, t) => g + (/^[FM]$/.test(t) ? 1 : /^[SD]$/.test(t) ? -1 : 0), 0);
+  let hint = '';
+  if (gen === 0 && toks.length > 1 && !toks.some(t => /[HW]/.test(t))) {
+    const o = cmpAge(b, a);
+    if (o > 0) hint = 'Elder to you — call ' + (gender(b) === 'M' ? 'Bhaiya' : 'Didi');
+    else if (o < 0) hint = 'Younger than you';
+  }
+  return { term, syn, also, en, code, gen, hint, notes, known: !!ent };
+}
+function relate(a, b) { return describe(a, b, pathTo(bfsFrom(a), b)); }
+function relationsOf(a) {
+  const prev = bfsFrom(a), out = [];
+  for (const id of prev.keys()) if (id !== a) out.push({ id, ...describe(a, id, pathTo(prev, id)) });
+  return out;
+}
+function conceptsFor(q) {        // synonym index: exact match
+  const n = norm(q), s = new Set(); if (!n) return [];
+  for (const [, t] of DB.syn.prefix(n + '|')) s.add(t);
+  return [...s];
+}
+function suggest(q, max = 12) {   // synonym index: prefix range scan (autocomplete)
+  const n = norm(q), s = new Set(); if (!n) return [];
+  for (const [, t] of DB.syn.prefix(n)) { s.add(t); if (s.size >= max) break; }
+  return [...s];
+}
+function findByTerm(a, q) {
+  const cs = conceptsFor(q); if (!cs.length) return { concepts: [], people: [] };
+  const people = relationsOf(a).filter(r => cs.includes(r.term.replace(/^Saut(ela|eli) /, '')) || cs.includes(r.term) || (r.also || []).some(x => cs.includes(x)));
+  return { concepts: cs, people };
+}
+
+/* ---------- Sample family (UP / Bihar) ---------- */
+function loadSample() {
+  importData({ seq: 1, people: [], edges: [] });
+  const A = (n, g, y) => addPerson(n, g, y);
+  const ramnath = A('Ramnath Singh', 'M', 1935), sushila = A('Sushila Devi', 'F', 1940);
+  linkSpouse(ramnath, sushila);
+  const rajendra = addRelative(ramnath, 'son', 'Rajendra Singh', 1958, sushila);
+  const mahendra = addRelative(ramnath, 'son', 'Mahendra Singh', 1962, sushila);
+  const sunita = addRelative(ramnath, 'daughter', 'Sunita Devi', 1965, sushila);
+  const surendra = addRelative(ramnath, 'son', 'Surendra Singh', 1968, sushila);
+  // Rajendra's family + in-laws
+  const kamla = addRelative(rajendra, 'wife', 'Kamla Devi', 1960);
+  const shivnath = addRelative(kamla, 'father', 'Shivnath Prasad', 1932);
+  const lakshmi = addRelative(kamla, 'mother', 'Lakshmi Devi', 1936);
+  const dinesh = addRelative(kamla, 'brother', 'Dinesh Prasad', 1956);
+  addRelative(dinesh, 'wife', 'Meena Devi', 1960);
+  const pushpa = addRelative(kamla, 'sister', 'Pushpa Devi', 1963);
+  addRelative(pushpa, 'husband', 'Naresh Kumar', 1960);
+  const amit = addRelative(rajendra, 'son', 'Amit Singh', 1982, kamla);
+  const priya = addRelative(rajendra, 'daughter', 'Priya Singh', 1985, kamla);
+  // Mahendra
+  const savitri = addRelative(mahendra, 'wife', 'Savitri Devi', 1964);
+  addRelative(mahendra, 'son', 'Rohit Singh', 1988, savitri);
+  addRelative(mahendra, 'daughter', 'Neha Singh', 1991, savitri);
+  // Sunita → Bua / Fufa
+  const ashok = addRelative(sunita, 'husband', 'Ashok Kumar', 1961);
+  addRelative(sunita, 'son', 'Rahul Kumar', 1987, ashok);
+  // Surendra: two marriages → half-siblings, stepmother
+  const geeta = A('Geeta Devi', 'F', 1970); linkSpouse(surendra, geeta, 'divorced');
+  addRelative(surendra, 'son', 'Vikas Singh', 1994, geeta);
+  const rekha = addRelative(surendra, 'wife', 'Rekha Devi', 1974);
+  addRelative(surendra, 'daughter', 'Anjali Singh', 2001, rekha);
+  // Amit's marriage → saala, saali, saddu
+  const pooja = addRelative(amit, 'wife', 'Pooja Singh', 1987);
+  const vivek = addRelative(pooja, 'brother', 'Vivek Rai', 1984);
+  linkParent(vivek, addPerson('Harendra Rai', 'M', 1958));
+  addRelative(vivek, 'mother', 'Shobha Rai', 1962);
+  const kavita = addRelative(pooja, 'sister', 'Kavita Rai', 1990);
+  addRelative(kavita, 'husband', 'Sanjay Mishra', 1988);
+  addRelative(amit, 'son', 'Aarav Singh', 2013, pooja);
+  addRelative(amit, 'daughter', 'Anaya Singh', 2016, pooja);
+  // Priya's marriage → damad, samdhi
+  const deepak = addRelative(priya, 'husband', 'Deepak Tiwari', 1983);
+  addRelative(deepak, 'father', 'Harish Tiwari', 1955);
+  addRelative(deepak, 'mother', 'Usha Tiwari', 1958);
+  addRelative(priya, 'son', 'Kabir Tiwari', 2012, deepak);
+  return amit;
+}
+</script>
+
+<script>
+/* ======================================================================
+   UI
+   ====================================================================== */
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const STORE = 'kutumb-v1';
+let ME = null, SEL = null, ZOOM = null, TAB = 'rel';
+
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2400); }
+function save() { localStorage.setItem(STORE, JSON.stringify({ ...exportData(), me: ME })); }
+function act(fn) { try { fn(); save(); renderAll(); } catch (e) { toast(e.message); console.error(e); } }
+const label = id => { const p = P(id); return p.name + (p.by ? ' (' + p.by + ')' : ''); };
+
+function fillSelects() {
+  const ids = allIds();
+  for (const s of $$('select.people')) {
+    const v = s.value;
+    s.innerHTML = (s.id === 'apOf' ? '<option value="">—</option>' : '') + ids.map(id => `<option value="${id}">${esc(label(id))}</option>`).join('');
+    if (ids.includes(v)) s.value = v;
+  }
+  if (ME && P(ME)) $('#viewAs').value = ME;
+  if (!$('#askA').value && ME) $('#askA').value = ME;
+  if (ME && !fillSelects.done) { $('#askA').value = ME; $('#fdA').value = ME; fillSelects.done = true; }
+  updateOtherParent();
+}
+function updateOtherParent() {
+  const rel = $('#apRel').value, of = $('#apOf').value;
+  const show = (rel === 'son' || rel === 'daughter') && of;
+  $('#apOtherWrap').style.display = show ? '' : 'none';
+  if (show) {
+    const sp = spousesOf(of);
+    $('#apOther').innerHTML = '<option value="">— unknown —</option>' + sp.map(s => `<option value="${s.id}">${esc(P(s.id).name)}${s.status !== 'married' ? ' (' + s.status + ')' : ''}</option>`).join('');
+    const cur = sp.filter(s => s.status === 'married'); if (cur.length === 1) $('#apOther').value = cur[0].id;
+  }
+  if (['father', 'son', 'husband', 'brother'].includes(rel)) $('#apGender').value = 'M';
+  if (['mother', 'daughter', 'wife', 'sister'].includes(rel)) $('#apGender').value = 'F';
+}
+
+/* ---------- tree layout ---------- */
+const CW = 158, CH = 56, GAP = 30, SGAP = 22, RH = 118, PAD = 40;
+function computeLayout() {
+  const ids = allIds(); if (!ids.length) return null;
+  const seeds = [...ids].sort((a, b) => (P(a).by ?? 9999) - (P(b).by ?? 9999));
+  const gen = new Map(), comps = [];
+  for (const s of seeds) {
+    if (gen.has(s)) continue;
+    const c = []; gen.set(s, 0); const q = [s];
+    for (let i = 0; i < q.length; i++) {
+      const u = q[i], g = gen.get(u); c.push(u);
+      const push = (v, gv) => { if (!gen.has(v)) { gen.set(v, gv); q.push(v); } };
+      parentsOf(u).forEach(p => push(p, g - 1)); spousesOf(u).forEach(x => push(x.id, g));
+      siblingsOf(u).forEach(x => push(x, g)); childrenOf(u).forEach(x => push(x, g + 1));
+    }
+    comps.push(c);
+  }
+  const X = new Map(), Y = new Map(); let offset = PAD, maxRows = 0;
+  for (const c of comps) {
+    const minG = Math.min(...c.map(id => gen.get(id)));
+    const rows = []; for (const id of c) { const r = gen.get(id) - minG; (rows[r] ||= []).push(id); }
+    for (let r = 0; r < rows.length; r++) { rows[r] ||= []; rows[r].forEach((id, i) => X.set(id, i * (CW + GAP))); }
+    const rowOf = id => gen.get(id) - minG;
+    const blocks = rows.map(row => blocksOf(row));
+    const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+    const down = id => { const ps = parentsOf(id).filter(p => rowOf(p) === rowOf(id) - 1); return ps.length ? mean(ps.map(p => X.get(p))) : null; };
+    const up = id => { const cs = childrenOf(id).filter(k => rowOf(k) === rowOf(id) + 1); return cs.length ? mean(cs.map(k => X.get(k))) : null; };
+    for (const pass of [down, up, down, up, down]) {
+      const order = pass === down ? [...rows.keys()] : [...rows.keys()].reverse();
+      for (const r of order) placeRow(blocks[r], pass);
+    }
+    let minX = Infinity, maxX = -Infinity; for (const id of c) { minX = Math.min(minX, X.get(id)); maxX = Math.max(maxX, X.get(id)); }
+    for (const id of c) { X.set(id, X.get(id) - minX + offset + CW / 2); Y.set(id, PAD + rowOf(id) * RH); }
+    offset += maxX - minX + CW + 80; maxRows = Math.max(maxRows, rows.length);
+  }
+  return { X, Y, W: offset - 80 + PAD, H: PAD * 2 + (maxRows - 1) * RH + CH, comps };
+
+  function blocksOf(row) {
+    const inRow = new Set(row), seen = new Set(), out = [];
+    for (const id of row) {
+      if (seen.has(id)) continue;
+      const b = [], st = [id]; seen.add(id);
+      while (st.length) { const u = st.pop(); b.push(u); for (const s of spousesOf(u)) if (inRow.has(s.id) && !seen.has(s.id)) { seen.add(s.id); st.push(s.id); } }
+      if (b.length === 2) b.sort((x, y) => (gender(x) === 'M' ? 0 : 1) - (gender(y) === 'M' ? 0 : 1));
+      else if (b.length > 2) { b.sort((x, y) => spousesOf(y).length - spousesOf(x).length); const [hub, ...rest] = b; b.splice(0, b.length, ...rest.filter((_, i) => i % 2), hub, ...rest.filter((_, i) => !(i % 2))); }
+      out.push(b);
+    }
+    return out;
+  }
+  function placeRow(blocks, keyFn) {
+    const items = blocks.map(b => {
+      const w = b.length * CW + (b.length - 1) * SGAP, ks = b.map(keyFn).filter(v => v != null);
+      const cur = (X.get(b[0]) + X.get(b[b.length - 1])) / 2;
+      return { b, w, key: ks.length ? ks.reduce((s, v) => s + v, 0) / ks.length : cur, cur };
+    });
+    items.sort((p, q) => p.key - q.key || p.cur - q.cur);
+    let cursor = -Infinity;
+    for (const it of items) {
+      const left = Math.max(it.key - it.w / 2, cursor);
+      it.b.forEach((id, i) => X.set(id, left + CW / 2 + i * (CW + SGAP)));
+      cursor = left + it.w + GAP;
+    }
+  }
+}
+
+function renderTree() {
+  const wrap = $('#treeWrap'), L = computeLayout();
+  if (!L) { wrap.innerHTML = '<div class="empty">No one here yet.<br>Add a person on the left, or <b>Load sample family</b> to explore.</div>'; return; }
+  const { X, Y } = L, rel = new Map();
+  if (ME && P(ME)) for (const r of relationsOf(ME)) rel.set(r.id, r.term);
+  let lines = '', nodes = '';
+  // spouse lines
+  const done = new Set();
+  for (const id of X.keys()) for (const s of spousesOf(id)) {
+    const k = [id, s.id].sort().join(); if (done.has(k)) continue; done.add(k);
+    const [a, b] = X.get(id) < X.get(s.id) ? [id, s.id] : [s.id, id];
+    const dash = s.status === 'divorced' ? 'stroke-dasharray="6 5"' : s.status === 'widowed' ? 'stroke-dasharray="2 4"' : '';
+    if (Y.get(a) === Y.get(b)) lines += `<path d="M${X.get(a) + CW / 2} ${Y.get(a) + CH / 2} H${X.get(b) - CW / 2}" stroke="#9aa3b5" stroke-width="2" fill="none" ${dash}/>`;
+  }
+  // parent → children buses
+  const groups = new Map();
+  for (const id of X.keys()) { const ps = parentsOf(id); if (ps.length) { const k = ps.sort().join(); (groups.get(k) || groups.set(k, []).get(k)).push(id); } }
+  let gi = 0;
+  for (const [k, kids] of groups) {
+    const ps = k.split(','); gi++;
+    let sx, sy;
+    if (ps.length === 2 && Y.get(ps[0]) === Y.get(ps[1]) && Math.abs(X.get(ps[0]) - X.get(ps[1])) <= CW + SGAP + 1) { sx = (X.get(ps[0]) + X.get(ps[1])) / 2; sy = Y.get(ps[0]) + CH / 2; }
+    else { const p = ps.length === 2 ? ps.find(x => gender(x) === 'M') || ps[0] : ps[0]; sx = X.get(p); sy = Y.get(p) + CH; }
+    const top = Math.min(...kids.map(c => Y.get(c))), bus = top - (RH - CH) / 2 + ((gi % 3) - 1) * 6;
+    const xs = kids.map(c => X.get(c)).concat(sx);
+    lines += `<path d="M${sx} ${sy} V${bus} M${Math.min(...xs)} ${bus} H${Math.max(...xs)} ${kids.map(c => `M${X.get(c)} ${bus} V${Y.get(c)}`).join(' ')}" stroke="#b7bfcd" stroke-width="1.6" fill="none"/>`;
+  }
+  for (const id of X.keys()) {
+    const p = P(id), x = X.get(id) - CW / 2, y = Y.get(id), col = p.gender === 'M' ? 'var(--m)' : 'var(--f)';
+    const sub = id === ME ? 'You (view-as)' : rel.get(id) || (ME ? 'not connected' : (p.by || ''));
+    const nm = p.name.length > 20 ? p.name.slice(0, 19) + '…' : p.name;
+    nodes += `<g class="node${id === SEL ? ' sel' : ''}${id === ME ? ' me' : ''}" data-id="${id}" transform="translate(${x},${y})">
+      <title>${esc(label(id))}${rel.get(id) ? ' — ' + esc(rel.get(id)) : ''}</title>
+      <rect class="bg" width="${CW}" height="${CH}" rx="10"/><rect width="4" height="${CH - 16}" x="7" y="8" rx="2" fill="${col}"/>
+      <text x="18" y="23">${esc(nm)}${p.by ? `<tspan class="s" dx="5">${p.by}</tspan>` : ''}</text>
+      <text x="18" y="42" class="${ME && rel.get(id) ? 'r' : 's'}">${esc(String(sub).length > 23 ? String(sub).slice(0, 22) + '…' : sub)}</text></g>`;
+  }
+  if (ZOOM == null) ZOOM = Math.max(.8, Math.min(1, (wrap.clientWidth - 10) / L.W));
+  wrap.innerHTML = `<svg width="${L.W * ZOOM}" height="${L.H * ZOOM}" viewBox="0 0 ${L.W} ${L.H}">${lines}${nodes}</svg>`;
+  wrap.querySelectorAll('.node').forEach(n => n.onclick = () => { SEL = n.dataset.id; renderDetail(); renderTree(); });
+}
+
+/* ---------- detail panel ---------- */
+function renderDetail() {
+  const box = $('#detail');
+  if (!SEL || !P(SEL)) { box.style.display = 'none'; return; }
+  const p = P(SEL); box.style.display = '';
+  const item = (id, type, extra = '') => `<div><span>${esc(label(id))}${extra}</span><button class="sm" data-un="${type}|${SEL}|${id}" title="Remove link">✕</button></div>`;
+  const sib = siblingsOf(SEL);
+  box.innerHTML = `<h3>Selected person</h3>
+    <input id="dName" value="${esc(p.name)}">
+    <div class="row mt"><select id="dGender"><option value="M">Male</option><option value="F">Female</option></select><input id="dYear" type="number" placeholder="Birth year" value="${p.by ?? ''}"></div>
+    <div class="row mt"><button class="pri" id="dSave">Save</button><button id="dMe">View as</button><button class="danger" id="dDel">Delete</button></div>
+    <div class="rel-list mt">
+      ${parentsOf(SEL).map(id => item(id, 'PAR', ' · parent')).join('')}
+      ${spousesOf(SEL).map(s => `<div><span>${esc(label(s.id))} · spouse</span><span style="display:flex;gap:4px"><select class="sm" data-st="${s.id}" style="width:auto;padding:2px 4px;font-size:12px">${['married', 'divorced', 'widowed'].map(o => `<option${o === s.status ? ' selected' : ''}>${o}</option>`).join('')}</select><button class="sm" data-un="SPO|${SEL}|${s.id}">✕</button></span></div>`).join('')}
+      ${sib.map(id => xsibsOf(SEL).includes(id) ? item(id, 'SIB', ' · sibling') : `<div><span>${esc(label(id))} · sibling${isHalf(SEL, id) ? ' (half)' : ''}</span></div>`).join('')}
+      ${childrenOf(SEL).map(id => item(id, 'CHI', ' · child')).join('')}
+    </div>
+    <div class="muted mt">Tip: use “Add person → is the … of” with this person selected below.</div>`;
+  $('#dGender').value = p.gender;
+  $('#dSave').onclick = () => act(() => updatePerson(SEL, { name: $('#dName').value, gender: $('#dGender').value, by: $('#dYear').value }));
+  $('#dMe').onclick = () => { ME = SEL; save(); renderAll(); };
+  $('#dDel').onclick = () => { if (confirm('Delete ' + p.name + ' and all their links?')) act(() => { deletePerson(SEL); if (ME === SEL) ME = allIds()[0] || null; SEL = null; }); };
+  box.querySelectorAll('[data-un]').forEach(b => b.onclick = () => act(() => { const [t, a, c] = b.dataset.un.split('|'); unlink(t, a, c); }));
+  box.querySelectorAll('[data-st]').forEach(s => s.onchange = () => act(() => linkSpouse(SEL, s.dataset.st, s.value)));
+  $('#apOf').value = SEL; updateOtherParent();
+}
+
+/* ---------- results ---------- */
+function relCard(a, b) {
+  const r = relate(a, b);
+  if (!r) return `<div class="res">${esc(P(b).name)} is not connected to ${esc(P(a).name)} in this tree.</div>`;
+  return `<div class="res"><div class="muted">${esc(P(b).name)} is ${esc(P(a).name)}'s</div>
+    <div class="big">${esc(r.term)}</div>
+    ${r.syn.length ? `<div>${r.syn.map(s => `<span class="pill">${esc(s)}</span>`).join('')}</div>` : ''}
+    <div class="en mt">${esc(r.en)} · path <code>${esc(r.code)}</code></div>
+    ${r.hint ? `<div class="en">${esc(r.hint)}</div>` : ''}${r.notes?.length ? `<div class="en">${esc(r.notes.join('; '))}</div>` : ''}</div>`;
+}
+function doFind() {
+  const a = $('#fdA').value, q = $('#fdQ').value.trim(), out = $('#fdOut');
+  $('#fdSug').innerHTML = q ? suggest(q).map(t => `<span class="pill c">${esc(t)}</span>`).join('') : '';
+  $('#fdSug').querySelectorAll('.pill').forEach(p => p.onclick = () => { $('#fdQ').value = p.textContent; doFind(); });
+  if (!a || !q) { out.innerHTML = ''; return; }
+  const { concepts, people } = findByTerm(a, q);
+  if (!concepts.length) { out.innerHTML = '<div class="muted mt">Pick one of the suggestions above.</div>'; return; }
+  out.innerHTML = `<div class="res"><div class="muted">${esc(P(a).name)}'s ${esc(concepts.join(' / '))}</div>
+    ${people.length ? people.map(r => `<div style="margin-top:4px"><b>${esc(label(r.id))}</b> <span class="muted">— ${esc(r.term)}</span></div>`).join('') : '<div class="mt">No one with that relation yet.</div>'}</div>`;
+}
+
+/* ---------- bottom tabs ---------- */
+function renderTab() {
+  const body = $('#tabBody');
+  $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === TAB));
+  if (TAB === 'rel') {
+    if (!ME || !P(ME)) { body.innerHTML = '<div class="muted">Choose “View as” to list everyone\'s relation to that person.</div>'; return; }
+    const rs = relationsOf(ME).sort((x, y) => y.gen - x.gen || x.code.length - y.code.length);
+    const unrelated = allIds().length - rs.length - 1;
+    body.innerHTML = `<table><tr><th>Person</th><th>Relation to ${esc(P(ME).name)}</th><th>Also called</th><th>English</th><th>Path</th></tr>
+      ${rs.map(r => `<tr><td>${esc(label(r.id))}</td><td class="t">${esc(r.term)}${r.hint ? `<div class="muted" style="font-weight:400">${esc(r.hint)}</div>` : ''}</td><td>${r.syn.slice(0, 6).map(s => `<span class="pill">${esc(s)}</span>`).join('')}</td><td>${esc(r.en)}${r.notes?.length ? ` <span class="muted">(${esc(r.notes.join('; '))})</span>` : ''}</td><td class="mono">${esc(r.code)}</td></tr>`).join('')}
+      </table>${unrelated > 0 ? `<div class="muted mt">${unrelated} people are not connected to ${esc(P(ME).name)}.</div>` : ''}`;
+  } else if (TAB === 'dict') {
+    const f = body.querySelector('#dictQ')?.value || '';
+    const n = norm(f), rows = [];
+    for (const [k, e] of DB.rules.entries()) if (!n || [e.t, ...e.syn, e.en, k].some(w => norm(w).includes(n))) rows.push(e);
+    body.innerHTML = `<input id="dictQ" placeholder="Filter terms… (e.g. sasur, saddu, F.Z)" value="${esc(f)}" style="max-width:340px;margin-bottom:8px">
+      <table><tr><th>Term</th><th>Synonyms</th><th>Meaning</th><th>Path code</th></tr>
+      ${rows.map(e => `<tr><td class="t">${esc(e.t)}</td><td>${e.syn.map(s => `<span class="pill">${esc(s)}</span>`).join('')}</td><td>${esc(e.en)}</td><td class="mono">${esc(e.k)}</td></tr>`).join('')}</table>
+      <div class="muted mt">${rows.length} rules · Path codes: F/M father/mother, S/D son/daughter, H/W husband/wife, B/Z brother/sister, e/y = elder/younger. Unknown longer paths are composed automatically (e.g. “Fufere Bhai ki Patni”).</div>`;
+    const inp = body.querySelector('#dictQ'); inp.oninput = () => { renderTab(); const i = $('#dictQ'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); };
+  } else {
+    const trees = [DB.people, DB.names, DB.edges, DB.rules, DB.syn];
+    const pick = body.querySelector('#idxPick')?.value || 'edges', t = trees.find(x => x.name === pick);
+    const lv = t.levels();
+    body.innerHTML = `<div class="stats">${trees.map(x => { const s = x.stats(); return `<div class="stat"><b>${x.name}</b><span>${s.size} keys · height ${s.height} · ${s.nodes} nodes · ${s.leaves} leaves · order ${s.order}</span></div>`; }).join('')}</div>
+      <div class="row" style="max-width:420px"><span class="muted" style="flex:0 0 auto">Inspect index</span><select id="idxPick">${trees.map(x => `<option${x.name === pick ? ' selected' : ''}>${x.name}</option>`).join('')}</select></div>
+      ${lv.map((l, i) => `<div class="muted mt">Level ${i}${i === lv.length - 1 ? ' (leaves, linked list)' : ''} — ${l.length} node${l.length > 1 ? 's' : ''}</div>
+        <div class="lvl">${l.slice(0, 40).map(nd => `<div class="bn${nd.leaf ? ' leaf' : ''}" title="${esc(nd.keys.join('  '))}">${esc(nd.keys.map(k => k.replace(/\x01/g, '·')).join(' │ ') || '∅')}</div>`).join('')}${l.length > 40 ? `<span class="muted">… +${l.length - 40} more</span>` : ''}</div>`).join('')}
+      <div class="muted">Edge keys look like <code>p3|PAR|p1</code>, so “all parents of p3” is one prefix range scan over the linked leaves.</div>`;
+    body.querySelector('#idxPick').onchange = renderTab;
+  }
+}
+
+function renderAll() {
+  if (ME && !P(ME)) ME = null; if (!ME) ME = allIds()[0] || null;
+  fillSelects(); renderTree(); renderDetail(); renderTab();
+}
+
+/* ---------- wiring ---------- */
+$('#apRel').onchange = updateOtherParent; $('#apOf').onchange = updateOtherParent;
+$('#apAdd').onclick = () => act(() => {
+  const rel = $('#apRel').value, of = $('#apOf').value, name = $('#apName').value, by = $('#apYear').value;
+  let id;
+  if (rel) { if (!of) throw Error('Choose who this person is related to'); id = addRelative(of, rel, name, by, $('#apOther').value || null); }
+  else id = addPerson(name, $('#apGender').value, by);
+  if (!ME) ME = id;
+  $('#apName').value = ''; $('#apYear').value = ''; toast('Added ' + P(id).name);
+});
+$('#lnRel').onchange = () => $('#lnStatusWrap').style.display = $('#lnRel').value === 'spouse' ? '' : 'none';
+$('#lnGo').onclick = () => act(() => {
+  const a = $('#lnA').value, b = $('#lnB').value, r = $('#lnRel').value;
+  if (!a || !b) throw Error('Pick two people');
+  if (r === 'parent') linkParent(b, a); else if (r === 'child') linkParent(a, b);
+  else if (r === 'spouse') linkSpouse(a, b, $('#lnStatus').value); else linkSibling(a, b);
+  toast('Linked');
+});
+$('#askGo').onclick = () => { const a = $('#askA').value, b = $('#askB').value; if (a && b) $('#askOut').innerHTML = relCard(a, b) + (a !== b ? `<div class="muted mt">Reverse: ${esc(P(a).name)} is ${esc(P(b).name)}'s <b>${esc(relate(b, a)?.term || '—')}</b></div>` : ''); };
+$('#fdQ').oninput = doFind; $('#fdA').onchange = doFind;
+$('#viewAs').onchange = () => { ME = $('#viewAs').value; save(); renderTree(); renderTab(); };
+$('#zIn').onclick = () => { ZOOM = Math.min(2, ZOOM * 1.2); renderTree(); };
+$('#zOut').onclick = () => { ZOOM = Math.max(.3, ZOOM / 1.2); renderTree(); };
+$('#zFit').onclick = () => { ZOOM = null; renderTree(); };
+$$('.tabs button').forEach(b => b.onclick = () => { TAB = b.dataset.t; renderTab(); });
+$('#btnSample').onclick = () => { if (allIds().length && !confirm('Replace the current tree with the sample family?')) return; act(() => { ME = loadSample(); SEL = null; fillSelects.done = false; }); };
+$('#btnClear').onclick = () => { if (confirm('Delete everyone?')) act(() => { importData({ seq: 1, people: [], edges: [] }); ME = SEL = null; }); };
+$('#btnExport').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(exportData(), null, 1)], { type: 'application/json' })); a.download = 'family-tree.json'; a.click(); };
+$('#btnImport').onclick = () => $('#file').click();
+$('#file').onchange = async e => { const f = e.target.files[0]; if (!f) return; const d = JSON.parse(await f.text()); act(() => { importData(d); ME = SEL = null; }); e.target.value = ''; };
+$('#q').oninput = () => {
+  const v = $('#q').value.trim().toLowerCase(), dd = $('#qdd');
+  if (!v) { dd.style.display = 'none'; return; }
+  const hits = []; for (const [, id] of DB.names.prefix(v)) { hits.push(id); if (hits.length > 10) break; }
+  dd.innerHTML = hits.length ? hits.map(id => `<div data-id="${id}">${esc(label(id))}</div>`).join('') : '<div class="muted">No match (prefix search)</div>';
+  dd.style.display = 'block';
+  dd.querySelectorAll('[data-id]').forEach(d => d.onclick = () => { SEL = d.dataset.id; dd.style.display = 'none'; $('#q').value = ''; renderDetail(); renderTree(); document.querySelector(`.node[data-id="${SEL}"]`)?.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' }); });
+};
+document.addEventListener('click', e => { if (!e.target.closest('.search')) $('#qdd').style.display = 'none'; });
+
+// boot
+(() => {
+  const s = localStorage.getItem(STORE);
+  if (s) { try { const d = JSON.parse(s); importData(d); ME = d.me || null; } catch (e) { console.error(e); } }
+  else ME = loadSample();
+  renderAll();
+})();
+</script>
+</body>
+</html>
