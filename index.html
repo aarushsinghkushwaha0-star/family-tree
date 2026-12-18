@@ -1188,7 +1188,7 @@ function renderAccessCard() {
       <button class="pri mt" id="acSignIn">Sign in to request access</button>`;
     $('#acSignIn').onclick = () => $('#btnAuth').click();
   } else if (REQ_PENDING) {
-    c.innerHTML = `<h3>Request sent</h3><div>You asked for edit access as <b>${esc(USER.email)}</b>. The family admin will approve it; this page unlocks by itself.</div>
+    c.innerHTML = `<h3>Request sent</h3><div>You asked for edit access as <b>${esc(USER.email)}</b>. Aarush gets an email and will approve it; this page unlocks by itself.</div>
       <button class="sm mt" id="acReq2">Change my note</button>`;
     $('#acReq2').onclick = () => { REQ_PENDING = false; renderAccessCard(); };
   } else {

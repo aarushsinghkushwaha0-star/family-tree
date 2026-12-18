@@ -300,3 +300,38 @@ begin
 end $$;
 revoke execute on function save_version(text, text, text) from public, anon;
 grant execute on function save_version(text, text, text) to authenticated;
+
+-- ===== Email the owner when someone asks for edit access =====
+-- Sent by the database itself (pg_net -> Resend), so it works even if the visitor closes the page.
+-- Needs a Resend API key stored in Vault under the name 'resend_api_key'
+-- (Supabase dashboard -> SQL editor:  select vault.create_secret('re_xxx', 'resend_api_key');).
+-- Without the key nothing is sent and requests still work as before.
+create extension if not exists pg_net with schema extensions;
+
+create or replace function notify_owner_of_request() returns trigger
+  language plpgsql security definer set search_path = public, extensions as $$
+declare k text; o text[];
+begin
+  select decrypted_secret into k from vault.decrypted_secrets where name = 'resend_api_key' limit 1;
+  select array_agg(email) into o from editors where role = 'owner';
+  if k is null or o is null then return new; end if;
+  perform net.http_post(
+    url     := 'https://api.resend.com/emails',
+    headers := jsonb_build_object('Authorization', 'Bearer ' || k, 'Content-Type', 'application/json'),
+    body    := jsonb_build_object(
+      'from',    'Kutumb <onboarding@resend.dev>',
+      'to',      to_jsonb(o),
+      'subject', 'Kutumb: ' || new.email || ' wants to edit the family tree',
+      'text',    new.email || E' asked for edit access to the family tree.\n\n'
+                 || 'Their note: ' || coalesce(new.note, '(no note)') || E'\n\n'
+                 || E'To approve or reject, open the tree, sign in and tap 👥 Editors:\n'
+                 || 'https://aarushsinghkushwaha0-star.github.io/family-tree/'));
+  return new;
+exception when others then
+  return new;   -- never let a mail problem block the request
+end $$;
+revoke execute on function notify_owner_of_request() from public, anon, authenticated;
+
+drop trigger if exists edit_request_mail on edit_requests;
+create trigger edit_request_mail after insert or update of created_at on edit_requests
+  for each row execute function notify_owner_of_request();
