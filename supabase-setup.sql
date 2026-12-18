@@ -135,3 +135,95 @@ exception when duplicate_object then null; end $$;
 
 -- ► Make yourself the owner (lower case). The owner approves everyone else from the page's Editors panel.
 insert into editors (email, role) values ('YOUR-EMAIL@example.com', 'owner') on conflict (email) do update set role = 'owner';
+-- ===== Open editing + version history (owner restores) =====
+-- Anyone with the link may edit.
+drop policy if exists "edit people" on people;
+drop policy if exists "edit edges"  on edges;
+drop policy if exists "anyone edits people" on people;
+drop policy if exists "anyone edits edges"  on edges;
+create policy "anyone edits people" on people for all to anon, authenticated using (true) with check (true);
+create policy "anyone edits edges"  on edges  for all to anon, authenticated using (true) with check (true);
+grant insert, update, delete on people, edges to anon, authenticated;
+
+-- Photos are stored once, by content hash; versions only reference them.
+create table if not exists photos (hash text primary key, data text not null);
+alter table photos enable row level security;
+drop policy if exists "view photos" on photos;
+create policy "view photos" on photos for select using (true);
+grant select on photos to anon, authenticated;
+
+create table if not exists versions (
+  id            bigint generated always as identity primary key,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now(),
+  author        text,
+  session       text,               -- hidden: lets one person's quick edits merge into one version
+  summary       text,
+  people_count  int,
+  data          jsonb not null      -- {people:[{id,name,gender,by,ph}], edges:[[t,a,b,status]]}
+);
+alter table versions enable row level security;
+drop policy if exists "view versions" on versions;
+create policy "view versions" on versions for select using (true);
+revoke all on versions from anon, authenticated;
+grant select (id, created_at, updated_at, author, summary, people_count, data) on versions to anon, authenticated;
+
+create or replace function current_snapshot() returns jsonb
+  language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'people', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', name, 'gender', gender, 'by', birth_year,
+                         'ph', case when photo is null then null else md5(photo) end) order by id) from people), '[]'::jsonb),
+    'edges',  coalesce((select jsonb_agg(jsonb_build_array(t, a, b, status) order by t, a, b) from edges), '[]'::jsonb))
+$$;
+
+create or replace function save_version(p_summary text, p_author text, p_session text) returns bigint
+  language plpgsql security definer set search_path = public as $$
+declare snap jsonb; last record; new_id bigint;
+begin
+  insert into photos (hash, data) select md5(photo), photo from people where photo is not null on conflict do nothing;
+  snap := current_snapshot();
+  select id, session, updated_at, summary, data into last from versions order by id desc limit 1;
+  if last.id is not null and last.data = snap then return last.id; end if;           -- nothing changed
+  if last.id is not null and last.session = p_session and p_session is not null
+     and last.updated_at > now() - interval '5 minutes' then                         -- same person, still editing
+    update versions set data = snap, updated_at = now(),
+      people_count = jsonb_array_length(snap -> 'people'),
+      summary = left(case when coalesce(last.summary, '') like '%' || p_summary || '%' then last.summary
+                          else concat_ws('; ', nullif(last.summary, ''), p_summary) end, 400)
+    where id = last.id;
+    return last.id;
+  end if;
+  insert into versions (author, session, summary, people_count, data)
+  values (left(coalesce(nullif(trim(p_author), ''), 'Someone'), 60), p_session, left(p_summary, 400),
+          jsonb_array_length(snap -> 'people'), snap)
+  returning id into new_id;
+  return new_id;
+end $$;
+
+create or replace function restore_version(v bigint) returns bigint
+  language plpgsql security definer set search_path = public as $$
+declare snap jsonb; new_id bigint;
+begin
+  if not is_owner() then raise exception 'Only the owner can restore a version'; end if;
+  select data into snap from versions where id = v;
+  if snap is null then raise exception 'Version % not found', v; end if;
+  insert into photos (hash, data) select md5(photo), photo from people where photo is not null on conflict do nothing;
+  delete from edges where true;
+  delete from people where true;
+  insert into people (id, name, gender, birth_year, photo)
+    select x ->> 'id', x ->> 'name', x ->> 'gender', (x ->> 'by')::int, ph.data
+    from jsonb_array_elements(snap -> 'people') x left join photos ph on ph.hash = x ->> 'ph';
+  insert into edges (t, a, b, status)
+    select e ->> 0, e ->> 1, e ->> 2, e ->> 3 from jsonb_array_elements(snap -> 'edges') e;
+  insert into versions (author, session, summary, people_count, data)
+  values ('Owner', 'restore', 'Restored version #' || v, jsonb_array_length(snap -> 'people'), snap)
+  returning id into new_id;
+  return new_id;
+end $$;
+
+revoke execute on function current_snapshot(), save_version(text, text, text), restore_version(bigint) from public;
+grant execute on function save_version(text, text, text) to anon, authenticated;
+grant execute on function restore_version(bigint) to authenticated;
+
+-- Starting point: today's tree becomes version 1.
+-- (run once by hand) select save_version('Starting point', 'Owner', 'initial');
