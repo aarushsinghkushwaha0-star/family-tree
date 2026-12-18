@@ -35,8 +35,8 @@ main{display:grid;grid-template-rows:auto 1fr 280px;overflow:hidden;min-width:0}
 .toolbar{display:flex;gap:10px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
 .toolbar select{width:auto}
 .toolbar .muted{white-space:nowrap}
-@media (max-width:1450px){.toolbar .lg{display:none}}
 .toolbar .lg{display:flex;gap:12px;color:var(--mute);font-size:12px;margin-left:auto;align-items:center}
+@media (max-width:1450px){.toolbar .lg{display:none}}
 .dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 #treeWrap{overflow:auto;background:radial-gradient(#e6e8ee 1px,transparent 1px) 0 0/18px 18px}
 #treeWrap svg{display:block}
@@ -84,7 +84,16 @@ td.t{font-weight:600;color:var(--acc)}
 .res code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
 .muted{color:var(--mute);font-size:12px}
 .rel-list div{display:flex;justify-content:space-between;align-items:center;padding:3px 0;border-bottom:1px dashed var(--line)}
-.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1c2230;color:#fff;padding:9px 16px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none;z-index:50}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1c2230;color:#fff;padding:9px 16px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none;z-index:70}
+.cloud{font-size:12px;padding:3px 10px;border-radius:99px;white-space:nowrap;display:none}
+body.shared .cloud{display:inline-block}
+.cloud.ok{background:#e7f8f0;color:#047857}.cloud.busy{background:#fff7e6;color:#b45309}.cloud.bad{background:#fdecec;color:#b91c1c}
+#who{font-size:12px;color:var(--mute);white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis}
+body:not(.shared) .shared-only{display:none!important}
+body.shared .local-only{display:none!important}
+body.ro .ed,body.ro #addCard,body.ro #linkCard{display:none!important}
+body:not(.ro) .ro-only{display:none!important}
+.ro-name{font-size:17px;font-weight:700;margin:2px 0 4px}
 .toast.on{opacity:1}
 .lvl{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
 .bn{border:1px solid var(--line);border-radius:6px;padding:3px 6px;font-family:ui-monospace,monospace;font-size:11px;background:#fafbff;max-width:420px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -140,10 +149,11 @@ td.t{font-weight:600;color:var(--acc)}
   <h1>🌳 Kutumb</h1><span class="sub">Family tree · Indian kinship (UP / Bihar)</span>
   <span class="sp"></span>
   <div class="search"><input id="q" placeholder="Search people…" autocomplete="off"><div class="dd" id="qdd"></div></div>
-  <div class="hbtns"><button id="btnSample">Load sample family</button>
+  <span class="cloud" id="cloud"></span><span id="who"></span>
+  <div class="hbtns"><button id="btnAuth" class="shared-only pri">Sign in to edit</button><button id="btnSample" class="local-only">Load sample family</button>
   <button id="btnExport">Export</button>
-  <button id="btnImport">Import</button>
-  <button id="btnClear" class="danger">Clear</button></div>
+  <button id="btnImport" class="ed">Import</button>
+  <button id="btnClear" class="danger local-only">Clear</button></div>
   <input type="file" id="file" accept=".json" hidden><input type="file" id="dPhoto" accept="image/*" hidden>
 </header>
 
@@ -172,7 +182,11 @@ td.t{font-weight:600;color:var(--acc)}
     <div class="muted mt">Birth year decides elder/younger (Tau vs Chacha, Jeth vs Devar…).</div>
   </div>
 
-  <div class="card">
+  <div class="card ro-only"><h3>Shared family tree</h3>
+    <div>You're viewing the family tree. Only family members added as editors can make changes.</div>
+    <button class="pri mt" onclick="$('#btnAuth').click()">Sign in to edit</button></div>
+
+  <div class="card" id="linkCard">
     <h3>Link two people</h3>
     <select id="lnA" class="people"></select>
     <div class="row mt">
@@ -226,6 +240,12 @@ td.t{font-weight:600;color:var(--acc)}
   <div class="zrow"><span>－</span><input type="range" id="cropZ" min="1" max="4" step="0.01" value="1"><span>＋</span></div>
   <div class="muted">Drag to move · pinch, scroll or slide to zoom</div>
   <div class="mbtns"><button id="cropRot">⟳ Rotate</button><button id="cropCancel">Cancel</button><button class="pri" id="cropOk">Use photo</button></div>
+</div></div>
+<div class="modal" id="login"><div class="mbox">
+  <h3>Sign in to edit</h3>
+  <input id="loginEmail" type="email" placeholder="you@example.com" autocomplete="email">
+  <div class="muted mt">We'll email you a sign-in link. No password needed.</div>
+  <div class="mbtns"><button id="loginCancel">Cancel</button><button class="pri" id="loginGo">Send link</button></div>
 </div></div>
 <div class="toast" id="toast"></div>
 
@@ -317,7 +337,7 @@ function allIds() { const o = []; for (const [, id] of DB.names.entries()) o.pus
 
 function addPerson(name, g, by) {
   name = (name || '').trim(); if (!name) throw Error('Name is required');
-  const id = 'p' + DB.seq++;
+  const id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); DB.seq++;
   const p = { id, name, gender: g === 'F' ? 'F' : 'M', by: by ? +by : null };
   DB.people.insert(id, p); DB.names.insert(name.toLowerCase() + '\x01' + id, id);
   return id;
@@ -693,6 +713,7 @@ let ME = null, SEL = null, ZOOM = null, TAB = 'rel';
 
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2400); }
 function save() {
+  if (SHARED) { localStorage.setItem(STORE + '-me', ME || ''); return; }   // shared tree lives in the cloud
   try { localStorage.setItem(STORE, JSON.stringify({ ...exportData(), me: ME })); }
   catch (e) { toast('Browser storage is full — remove some photos or Export a backup'); }
 }
@@ -763,7 +784,91 @@ function fit(t, px, w, wt = 400) {
 }
 const textW = (t, px, wt = 400) => { _mc.font = `${wt} ${px}px ${fit.ff ||= getComputedStyle(document.body).fontFamily}`; return _mc.measureText(t).width; };
 let PENDING_PHOTO = null;
-function act(fn) { try { fn(); save(); renderAll(); } catch (e) { toast(e.message); console.error(e); } }
+function act(fn) {
+  if (!canEdit()) { toast(USER ? 'View only. Ask the owner to add your email as an editor.' : 'Sign in to make changes'); return; }
+  const before = SHARED ? snap() : null;
+  try { fn(); } catch (e) { toast(e.message); console.error(e); if (SHARED) scheduleReload(); renderAll(); return; }
+  if (SHARED) cloudPush(before, snap()); else save();
+  renderAll();
+}
+
+/* ---------- shared mode (Supabase) ----------
+   Fill in both values to share ONE tree between everyone who opens the page (setup: supabase-setup.sql).
+   Leave them empty and each browser keeps its own private tree, as before.
+   The anon key is meant to be public; the database's row-level security decides who may edit. */
+const SUPABASE_URL = '';
+const SUPABASE_ANON_KEY = '';
+const SHARED = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
+let sb = null, USER = null, IS_EDITOR = false, LOADED = false, reloadT = null, pushing = Promise.resolve();
+const canEdit = () => !SHARED || IS_EDITOR;
+function setCloud(state, msg) { const c = $('#cloud'); c.className = 'cloud ' + state; c.textContent = msg; }
+// A change = diff of the tree before and after; only changed rows are sent.
+function snap() { const d = exportData(); return { people: new Map(d.people.map(p => [p.id, JSON.stringify(p)])), edges: new Map(d.edges.map(e => [e.slice(0, 3).join('|'), e])) }; }
+const toRow = p => ({ id: p.id, name: p.name, gender: p.gender, birth_year: p.by ?? null, photo: p.photo ?? null });
+async function fetchAll(table) {
+  const out = [];
+  for (let i = 0; ; i += 1000) { const { data, error } = await sb.from(table).select('*').range(i, i + 999); if (error) throw error; out.push(...data); if (data.length < 1000) return out; }
+}
+async function cloudLoad() {
+  const [pp, ee] = await Promise.all([fetchAll('people'), fetchAll('edges')]);
+  importData({ people: pp.map(r => ({ id: r.id, name: r.name, gender: r.gender, by: r.birth_year, ...(r.photo ? { photo: r.photo } : {}) })), edges: ee.map(r => [r.t, r.a, r.b, r.status]) });
+  LOADED = true;
+}
+function cloudPush(before, after) {
+  const pUp = [], pDel = [], eUp = [], eDel = [];
+  for (const [id, j] of after.people) if (before.people.get(id) !== j) pUp.push(toRow(JSON.parse(j)));
+  for (const id of before.people.keys()) if (!after.people.has(id)) pDel.push(id);
+  for (const [k, e] of after.edges) { const o = before.edges.get(k); if (!o || o[3] !== e[3]) eUp.push({ t: e[0], a: e[1], b: e[2], status: e[3] ?? null }); }
+  for (const [k, e] of before.edges) if (!after.edges.has(k)) eDel.push(e);
+  if (!pUp.length && !pDel.length && !eUp.length && !eDel.length) return;
+  setCloud('busy', 'Saving…');
+  pushing = pushing.then(async () => {
+    const chk = r => { if (r.error) throw r.error; };
+    for (let i = 0; i < pUp.length; i += 100) chk(await sb.from('people').upsert(pUp.slice(i, i + 100)));
+    for (let i = 0; i < eUp.length; i += 500) chk(await sb.from('edges').upsert(eUp.slice(i, i + 500)));
+    for (const e of eDel) chk(await sb.from('edges').delete().match({ t: e[0], a: e[1], b: e[2] }));
+    for (let i = 0; i < pDel.length; i += 100) chk(await sb.from('people').delete().in('id', pDel.slice(i, i + 100)));
+    setCloud('ok', 'Saved');
+  }).catch(e => { console.error(e); toast('Could not save: ' + (e.message || e)); setCloud('bad', 'Not saved'); scheduleReload(); });
+}
+function scheduleReload() { clearTimeout(reloadT); reloadT = setTimeout(reloadCloud, 500); }
+async function reloadCloud() {
+  await pushing;
+  try { await cloudLoad(); setCloud('ok', 'Synced'); } catch (e) { console.error(e); setCloud('bad', 'Offline'); }
+  renderAll();
+}
+async function setUser(u) {
+  USER = u; IS_EDITOR = false;
+  if (u) { const { data } = await sb.from('editors').select('email').eq('email', (u.email || '').toLowerCase()); IS_EDITOR = !!(data && data.length); }
+  document.body.classList.toggle('ro', !canEdit());
+  $('#btnAuth').textContent = u ? 'Sign out' : 'Sign in to edit';
+  $('#btnAuth').classList.toggle('pri', !u);
+  $('#who').textContent = u ? u.email + (IS_EDITOR ? '' : ' · view only') : '';
+  renderAll(); offerUpload();
+}
+// First editor, empty shared tree, and this browser has a tree from before → offer to upload it.
+function offerUpload() {
+  if (!IS_EDITOR || !LOADED || allIds().length || offerUpload.asked) return;
+  const local = localStorage.getItem(STORE); if (!local) return;
+  let d; try { d = JSON.parse(local); } catch (e) { return; }
+  if (!d.people?.length) return;
+  offerUpload.asked = true;
+  if (confirm(`The shared tree is empty. Upload the ${d.people.length} people saved in this browser?`)) act(() => importData(d));
+}
+async function initShared() {
+  document.body.classList.add('shared', 'ro');
+  setCloud('busy', 'Connecting…');
+  const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+  sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  await reloadCloud();
+  const { data: { session } } = await sb.auth.getSession();
+  await setUser(session?.user || null);
+  sb.auth.onAuthStateChange((ev, session) => { if (ev !== 'INITIAL_SESSION') setTimeout(() => setUser(session?.user || null), 0); });
+  sb.channel('tree')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'people' }, scheduleReload)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'edges' }, scheduleReload)
+    .subscribe();
+}
 const label = id => { const p = P(id); return p.name + (p.by ? ' (' + p.by + ')' : ''); };
 
 function fillSelects() {
@@ -866,7 +971,7 @@ function computeLayout() {
 function renderTree() {
   const wrap = $('#treeWrap'), L = computeLayout();
   const sel = $('#treeRoot');
-  if (!L) { sel.innerHTML = ''; $('#treeCount').textContent = ''; wrap.innerHTML = '<div class="empty">No one here yet.<br>Add a person on the left, or <b>Load sample family</b> to explore.</div>'; return; }
+  if (!L) { sel.innerHTML = ''; $('#treeCount').textContent = ''; wrap.innerHTML = `<div class="empty">${!SHARED ? 'No one here yet.<br>Add a person on the left, or <b>Load sample family</b> to explore.' : !LOADED ? 'Loading the shared family tree…' : canEdit() ? 'The shared tree is empty.<br>Add the first person on the left, or <b>Import</b> a tree you exported.' : 'The shared tree is empty.'}</div>`; return; }
   const { X, Y, nodes, forest } = L;
   VISIBLE = new Set(X.keys());
   const opts = L.choices.some(c => c.id === ROOT) ? L.choices : [{ id: ROOT, label: P(ROOT).name }, ...L.choices];
@@ -933,18 +1038,19 @@ function renderDetail() {
   const box = $('#detail');
   if (!SEL || !P(SEL)) { box.style.display = 'none'; return; }
   const p = P(SEL); box.style.display = '';
-  const item = (id, type, extra = '') => `<div><span>${esc(label(id))}${extra}</span><button class="sm" data-un="${type}|${SEL}|${id}" title="Remove link">✕</button></div>`;
+  const item = (id, type, extra = '') => `<div><span>${esc(label(id))}${extra}</span><button class="sm ed" data-un="${type}|${SEL}|${id}" title="Remove link">✕</button></div>`;
   const sib = siblingsOf(SEL);
   box.innerHTML = `<button class="dclose" id="dClose" title="Close">×</button><h3>Selected person</h3>
     <div class="av-row"><span class="av-ph" style="border-color:${p.gender === 'M' ? 'var(--m)' : 'var(--f)'}">${p.photo ? `<img src="${p.photo}" alt="">` : esc(initials(p.name))}</span>
-      <div class="btns"><button class="sm" id="dPhotoBtn">${p.photo ? 'Change photo' : 'Add photo'}</button>${p.photo ? '<button class="sm danger" id="dPhotoDel">Remove photo</button>' : ''}</div></div>
-    <input id="dName" value="${esc(p.name)}">
-    <div class="row mt"><select id="dGender"><option value="M">Male</option><option value="F">Female</option></select><input id="dYear" type="number" placeholder="Birth year" value="${p.by ?? ''}"></div>
-    <div class="row mt"><button class="pri" id="dSave">Save</button><button id="dMe">View as</button><button class="danger" id="dDel">Delete</button></div>
-    <button class="mt" id="dAddRel" style="width:100%">＋ Add a relative of ${esc(p.name.split(' ')[0])}</button>
+      <div class="ro-only"><div class="ro-name">${esc(p.name)}</div><div class="muted">${p.by ? 'Born ' + p.by : ''}</div></div>
+      <div class="btns ed"><button class="sm" id="dPhotoBtn">${p.photo ? 'Change photo' : 'Add photo'}</button>${p.photo ? '<button class="sm danger" id="dPhotoDel">Remove photo</button>' : ''}</div></div>
+    <input id="dName" class="ed" value="${esc(p.name)}">
+    <div class="row mt ed"><select id="dGender"><option value="M">Male</option><option value="F">Female</option></select><input id="dYear" type="number" placeholder="Birth year" value="${p.by ?? ''}"></div>
+    <div class="row mt"><button class="pri ed" id="dSave">Save</button><button id="dMe">View as</button><button class="danger ed" id="dDel">Delete</button></div>
+    <button class="mt ed" id="dAddRel" style="width:100%">＋ Add a relative of ${esc(p.name.split(' ')[0])}</button>
     <div class="rel-list mt">
       ${parentsOf(SEL).map(id => item(id, 'PAR', ' · parent')).join('')}
-      ${spousesOf(SEL).map(s => `<div><span>${esc(label(s.id))} · spouse</span><span style="display:flex;gap:4px"><select class="sm" data-st="${s.id}" style="width:auto;padding:2px 4px;font-size:12px">${['married', 'divorced', 'widowed'].map(o => `<option${o === s.status ? ' selected' : ''}>${o}</option>`).join('')}</select><button class="sm" data-un="SPO|${SEL}|${s.id}">✕</button></span></div>`).join('')}
+      ${spousesOf(SEL).map(s => `<div><span>${esc(label(s.id))} · spouse</span><span style="display:flex;gap:4px"><select class="sm" data-st="${s.id}" ${canEdit() ? '' : 'disabled'} style="width:auto;padding:2px 4px;font-size:12px">${['married', 'divorced', 'widowed'].map(o => `<option${o === s.status ? ' selected' : ''}>${o}</option>`).join('')}</select><button class="sm ed" data-un="SPO|${SEL}|${s.id}">✕</button></span></div>`).join('')}
       ${sib.map(id => xsibsOf(SEL).includes(id) ? item(id, 'SIB', ' · sibling') : `<div><span>${esc(label(id))} · sibling${isHalf(SEL, id) ? ' (half)' : ''}</span></div>`).join('')}
       ${childrenOf(SEL).map(id => item(id, 'CHI', ' · child')).join('')}
     </div>
@@ -1017,7 +1123,7 @@ function renderTab() {
 }
 
 function renderAll() {
-  if (ME && !P(ME)) ME = null; if (!ME) ME = allIds()[0] || null;
+  if (ME && !P(ME) && (!SHARED || LOADED)) ME = null; if (!ME && (!SHARED || LOADED)) ME = allIds()[0] || null;
   fillSelects(); renderTree(); renderDetail(); renderTab();
 }
 
@@ -1057,7 +1163,8 @@ $('#btnSample').onclick = () => { if (allIds().length && !confirm('Replace the c
 $('#btnClear').onclick = () => { if (confirm('Delete everyone?')) act(() => { importData({ seq: 1, people: [], edges: [] }); ME = SEL = ROOT = null; }); };
 $('#btnExport').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(exportData(), null, 1)], { type: 'application/json' })); a.download = 'family-tree.json'; a.click(); };
 $('#btnImport').onclick = () => $('#file').click();
-$('#file').onchange = async e => { const f = e.target.files[0]; if (!f) return; const d = JSON.parse(await f.text()); act(() => { importData(d); ME = SEL = ROOT = null; }); e.target.value = ''; };
+$('#file').onchange = async e => { const f = e.target.files[0]; if (!f) return; const d = JSON.parse(await f.text()); e.target.value = '';
+  if (SHARED && !confirm(`Replace the shared tree for everyone with the ${d.people?.length || 0} people in this file?`)) return; act(() => { importData(d); ME = SEL = ROOT = null; }); e.target.value = ''; };
 $('#q').oninput = () => {
   const v = $('#q').value.trim().toLowerCase(), dd = $('#qdd');
   if (!v) { dd.style.display = 'none'; return; }
@@ -1092,8 +1199,25 @@ $$('#mnav button').forEach(b => b.onclick = () => setView(b.dataset.v));
 })();
 setView(['tools', 'list'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'tree');
 
+$('#btnAuth').onclick = async () => { if (USER) { await sb.auth.signOut(); return; } $('#login').classList.add('on'); $('#loginEmail').focus(); };
+$('#loginCancel').onclick = () => $('#login').classList.remove('on');
+$('#login').onclick = e => { if (e.target.id === 'login') $('#login').classList.remove('on'); };
+$('#loginGo').onclick = async () => {
+  const email = $('#loginEmail').value.trim(); if (!email) return;
+  $('#loginGo').disabled = true;
+  const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
+  $('#loginGo').disabled = false;
+  if (error) toast(error.message); else { $('#login').classList.remove('on'); toast('Check your email for the sign-in link'); }
+};
+$('#loginEmail').onkeydown = e => { if (e.key === 'Enter') $('#loginGo').click(); };
+
 // boot
 (() => {
+  if (SHARED) {
+    ME = localStorage.getItem(STORE + '-me') || null; renderAll();
+    initShared().catch(e => { console.error(e); setCloud('bad', 'Offline'); toast('Could not reach the shared tree'); });
+    return;
+  }
   const s = localStorage.getItem(STORE);
   if (s) { try { const d = JSON.parse(s); importData(d); ME = d.me || null; } catch (e) { console.error(e); } }
   else ME = loadSample();
