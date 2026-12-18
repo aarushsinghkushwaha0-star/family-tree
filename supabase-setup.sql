@@ -6,9 +6,14 @@ create table if not exists people (
   name        text not null,
   gender      text not null check (gender in ('M', 'F')),
   birth_year  int,
+  birth_md    text check (birth_md ~ '^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'),   -- birthday 'MM-DD'
   photo       text,                 -- small 160×160 JPEG as a data URL (~8 KB)
   updated_at  timestamptz not null default now()
 );
+
+-- Added later: birthday (day + month). Safe to run on an existing database.
+alter table people add column if not exists birth_md text
+  check (birth_md ~ '^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
 
 create table if not exists edges (
   t       text not null check (t in ('PAR', 'SPO', 'SIB')),   -- PAR: a's parent is b; SPO: spouses; SIB: siblings
@@ -160,7 +165,7 @@ create table if not exists versions (
   session       text,               -- hidden: lets one person's quick edits merge into one version
   summary       text,
   people_count  int,
-  data          jsonb not null      -- {people:[{id,name,gender,by,ph}], edges:[[t,a,b,status]]}
+  data          jsonb not null      -- {people:[{id,name,gender,by,bd,ph}], edges:[[t,a,b,status]]}
 );
 alter table versions enable row level security;
 drop policy if exists "view versions" on versions;
@@ -171,7 +176,7 @@ grant select (id, created_at, updated_at, author, summary, people_count, data) o
 create or replace function current_snapshot() returns jsonb
   language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
-    'people', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', name, 'gender', gender, 'by', birth_year,
+    'people', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', name, 'gender', gender, 'by', birth_year, 'bd', birth_md,
                          'ph', case when photo is null then null else md5(photo) end) order by id) from people), '[]'::jsonb),
     'edges',  coalesce((select jsonb_agg(jsonb_build_array(t, a, b, status) order by t, a, b) from edges), '[]'::jsonb))
 $$;
@@ -210,8 +215,8 @@ begin
   insert into photos (hash, data) select md5(photo), photo from people where photo is not null on conflict do nothing;
   delete from edges where true;
   delete from people where true;
-  insert into people (id, name, gender, birth_year, photo)
-    select x ->> 'id', x ->> 'name', x ->> 'gender', (x ->> 'by')::int, ph.data
+  insert into people (id, name, gender, birth_year, birth_md, photo)
+    select x ->> 'id', x ->> 'name', x ->> 'gender', (x ->> 'by')::int, x ->> 'bd', ph.data
     from jsonb_array_elements(snap -> 'people') x left join photos ph on ph.hash = x ->> 'ph';
   insert into edges (t, a, b, status)
     select e ->> 0, e ->> 1, e ->> 2, e ->> 3 from jsonb_array_elements(snap -> 'edges') e;

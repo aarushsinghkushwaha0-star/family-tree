@@ -30,6 +30,7 @@ label{display:block;font-size:12px;color:var(--mute);margin:8px 0 3px}
 input,select{width:100%;font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
 input:focus,select:focus{outline:2px solid var(--acc2);border-color:var(--acc)}
 .row{display:flex;gap:8px;align-items:end}.row>*{flex:1}
+#bdList a{color:inherit;font-weight:600;text-decoration:none}#bdList a:hover{color:var(--acc,#4f46e5)}
 .mt{margin-top:10px}
 main{display:grid;grid-template-rows:auto 1fr 280px;overflow:hidden;min-width:0}
 .toolbar{display:flex;gap:10px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
@@ -190,6 +191,8 @@ body:not(.ro) .ro-only{display:none!important}
       <div><label>Gender</label><select id="apGender"><option value="M">Male</option><option value="F">Female</option></select></div>
       <div><label>Birth year</label><input id="apYear" type="number" placeholder="optional"></div>
     </div>
+    <label>Birthday (optional)</label>
+    <div class="row bd-row" id="apBdRow"></div>
     <label>Photo (optional)</label>
     <div class="photo-pick"><span class="av-ph" id="apPrev">?</span><button id="apPhotoBtn" type="button">Choose photo</button><button id="apPhotoClr" type="button" class="sm" style="display:none">Remove</button></div>
     <input type="file" id="apPhoto" accept="image/*" hidden>
@@ -204,6 +207,11 @@ body:not(.ro) .ro-only{display:none!important}
     <div class="muted mt">Birth year decides elder/younger (Tau vs Chacha, Jeth vs Devar…).</div>
   </div>
 
+
+  <div class="card" id="bdCard" style="display:none">
+    <h3>Upcoming birthdays</h3>
+    <div class="rel-list" id="bdList"></div>
+  </div>
 
   <div class="card" id="linkCard">
     <h3>Link two people</h3>
@@ -382,10 +390,31 @@ function addPerson(name, g, by) {
   DB.people.insert(id, p); DB.names.insert(name.toLowerCase() + '\x01' + id, id);
   return id;
 }
-function updatePerson(id, { name, gender: g, by }) {
+function updatePerson(id, { name, gender: g, by, bd }) {
   const p = P(id);
   if (name && name.trim() !== p.name) { DB.names.delete(p.name.toLowerCase() + '\x01' + id); p.name = name.trim(); DB.names.insert(p.name.toLowerCase() + '\x01' + id, id); }
   if (g) p.gender = g; p.by = by ? +by : null;
+  if (bd !== undefined) { if (bd) p.bd = bd; else delete p.bd; }
+}
+// Birthday kept as "MM-DD" (day and month only; the year lives in p.by).
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function makeBd(d, m) {
+  d = +d; m = +m; if (!d || !m) return null;
+  if (d > [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]) throw Error(MONTHS[m - 1] + ' has no day ' + d);
+  return String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+}
+function fmtBorn(p) {
+  const md = p.bd ? +p.bd.slice(3) + ' ' + MONTHS[+p.bd.slice(0, 2) - 1] : '';
+  return [md, p.by || ''].filter(Boolean).join(' ');
+}
+// Days until the next birthday (0 = today), and the age then if the year is known.
+function nextBirthday(p, now = new Date()) {
+  if (!p.bd) return null;
+  const m = +p.bd.slice(0, 2) - 1, d = +p.bd.slice(3), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let y = now.getFullYear(), next = new Date(y, m, d);
+  if (m === 1 && d === 29 && next.getMonth() !== 1) next = new Date(y, 1, 28);   // 29 Feb in a normal year → 28 Feb
+  if (next < t0) { y++; next = new Date(y, m, d); if (m === 1 && d === 29 && next.getMonth() !== 1) next = new Date(y, 1, 28); }
+  return { days: Math.round((next - t0) / 864e5), age: p.by ? y - p.by : null };
 }
 function deletePerson(id) {
   const p = P(id); const own = [...DB.edges.prefix(id + '|')].map(([k]) => k);
@@ -856,14 +885,14 @@ const canEdit = () => !PREVIEW;   // shared tree: anyone may edit; old versions 
 function setCloud(state, msg) { const c = $('#cloud'); c.className = 'cloud ' + state; c.textContent = msg; }
 // A change = diff of the tree before and after; only changed rows are sent.
 function snap() { const d = exportData(); return { people: new Map(d.people.map(p => [p.id, JSON.stringify(p)])), edges: new Map(d.edges.map(e => [e.slice(0, 3).join('|'), e])) }; }
-const toRow = p => ({ id: p.id, name: p.name, gender: p.gender, birth_year: p.by ?? null, photo: p.photo ?? null });
+const toRow = p => ({ id: p.id, name: p.name, gender: p.gender, birth_year: p.by ?? null, birth_md: p.bd ?? null, photo: p.photo ?? null });
 async function fetchAll(table) {
   const out = [];
   for (let i = 0; ; i += 1000) { const { data, error } = await sb.from(table).select('*').range(i, i + 999); if (error) throw error; out.push(...data); if (data.length < 1000) return out; }
 }
 async function cloudLoad() {
   const [pp, ee] = await Promise.all([fetchAll('people'), fetchAll('edges')]);
-  importData({ people: pp.map(r => ({ id: r.id, name: r.name, gender: r.gender, by: r.birth_year, ...(r.photo ? { photo: r.photo } : {}) })), edges: ee.map(r => [r.t, r.a, r.b, r.status]) });
+  importData({ people: pp.map(r => ({ id: r.id, name: r.name, gender: r.gender, by: r.birth_year, ...(r.birth_md ? { bd: r.birth_md } : {}), ...(r.photo ? { photo: r.photo } : {}) })), edges: ee.map(r => [r.t, r.a, r.b, r.status]) });
   LOADED = true;
 }
 function cloudPush(before, after) {
@@ -893,7 +922,7 @@ function summarize(before, after, pUp, pDel, eUp, eDel) {
     const old = before.people.get(r.id);
     if (!old) { out.push('Added ' + r.name); continue; }
     const o = JSON.parse(old), n = JSON.parse(after.people.get(r.id));
-    const photoOnly = o.name === n.name && o.gender === n.gender && o.by === n.by;
+    const photoOnly = o.name === n.name && o.gender === n.gender && o.by === n.by && o.bd === n.bd;
     out.push((photoOnly ? (n.photo ? 'Photo: ' : 'Removed photo: ') : 'Edited ') + n.name);
   }
   for (const id of pDel) out.push('Removed ' + nm(before.people, id));
@@ -933,7 +962,7 @@ async function previewVersion(id) {
     (r.data || []).forEach(x => photos[x.hash] = x.data);
   }
   PREVIEW = id; $('#hiModal').classList.remove('on'); document.body.classList.add('preview');
-  importData({ people: data.data.people.map(p => ({ id: p.id, name: p.name, gender: p.gender, by: p.by, ...(p.ph && photos[p.ph] ? { photo: photos[p.ph] } : {}) })), edges: data.data.edges });
+  importData({ people: data.data.people.map(p => ({ id: p.id, name: p.name, gender: p.gender, by: p.by, ...(p.bd ? { bd: p.bd } : {}), ...(p.ph && photos[p.ph] ? { photo: photos[p.ph] } : {}) })), edges: data.data.edges });
   const when = new Date(data.updated_at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   $('#pvBar').innerHTML = `<span>Viewing version <b>#${id}</b> · ${when}</span>
     ${IS_OWNER ? '<button class="pri sm" id="pvRestore">Restore this version</button>' : ''}
@@ -1178,7 +1207,7 @@ function renderTree() {
   for (const id of X.keys()) {
     const p = P(id), x = X.get(id) - CW / 2, y = Y.get(id), col = p.gender === 'M' ? 'var(--m)' : 'var(--f)';
     const TW = CW - 60 - 10, relTxt = id === ME ? 'You' : rel.get(id) || (ME ? 'not connected' : '');
-    const yr = p.by ? (relTxt ? ' · ' : 'b. ') + p.by : '', isRel = !!(ME && rel.get(id) && id !== ME);
+    const yr = (nextBirthday(p)?.days === 0 ? ' 🎂' : '') + (p.by ? (relTxt ? ' · ' : 'b. ') + p.by : ''), isRel = !!(ME && rel.get(id) && id !== ME);
     const nm = fit(p.name, 12.5, TW), relFit = fit(relTxt, isRel ? 11.5 : 11, TW - textW(yr, 11), isRel ? 600 : 400);
     const inlaw = parentsOf(id).length && !parentsOf(id).some(q => VISIBLE.has(q));
     nodesSvg += `<g class="node${id === SEL ? ' sel' : ''}${id === ME ? ' me' : ''}" data-id="${id}" transform="translate(${x},${y})">
@@ -1222,10 +1251,11 @@ function renderDetail() {
   const sib = siblingsOf(SEL);
   box.innerHTML = `<button class="dclose" id="dClose" title="Close">×</button><h3>Selected person</h3>
     <div class="av-row"><span class="av-ph" style="border-color:${p.gender === 'M' ? 'var(--m)' : 'var(--f)'}">${p.photo ? `<img src="${p.photo}" alt="">` : esc(initials(p.name))}</span>
-      <div class="ro-only"><div class="ro-name">${esc(p.name)}</div><div class="muted">${p.by ? 'Born ' + p.by : ''}</div></div>
+      <div class="ro-only"><div class="ro-name">${esc(p.name)}</div><div class="muted">${fmtBorn(p) ? 'Born ' + fmtBorn(p) : ''}</div></div>
       <div class="btns ed"><button class="sm" id="dPhotoBtn">${p.photo ? 'Change photo' : 'Add photo'}</button>${p.photo ? '<button class="sm danger" id="dPhotoDel">Remove photo</button>' : ''}</div></div>
     <input id="dName" class="ed" value="${esc(p.name)}">
     <div class="row mt ed"><select id="dGender"><option value="M">Male</option><option value="F">Female</option></select><input id="dYear" type="number" placeholder="Birth year" value="${p.by ?? ''}"></div>
+    <div class="row mt ed bd-row"><span class="muted" style="flex:0 0 auto;align-self:center">Birthday</span>${bdSelects('d', p.bd)}</div>
     <div class="row mt"><button class="pri ed" id="dSave">Save</button><button id="dMe">View as</button><button class="danger ed" id="dDel">Delete</button></div>
     <button class="mt ed" id="dAddRel" style="width:100%">＋ Add a relative of ${esc(p.name.split(' ')[0])}</button>
     ${parentHint(SEL)}
@@ -1243,7 +1273,7 @@ function renderDetail() {
   if ($('#dPhotoDel')) $('#dPhotoDel').onclick = () => act(() => { delete P(SEL).photo; });
   $('#dClose').onclick = () => { SEL = null; renderDetail(); renderTree(); };
   $('#dAddRel').onclick = () => { setView('tools'); $('#addCard').scrollIntoView({ block: 'start' }); $('#apName').focus(); };
-  $('#dSave').onclick = () => act(() => updatePerson(SEL, { name: $('#dName').value, gender: $('#dGender').value, by: $('#dYear').value }));
+  $('#dSave').onclick = () => act(() => updatePerson(SEL, { name: $('#dName').value, gender: $('#dGender').value, by: $('#dYear').value, bd: makeBd($('#dD').value, $('#dM').value) }));
   $('#dMe').onclick = () => { ME = SEL; save(); renderAll(); };
   $('#dDel').onclick = () => { if (confirm('Delete ' + p.name + ' and all their links?')) act(() => { deletePerson(SEL); if (ME === SEL) ME = allIds()[0] || null; SEL = null; }); };
   box.querySelectorAll('[data-un]').forEach(b => b.onclick = () => act(() => { const [t, a, c] = b.dataset.un.split('|'); unlink(t, a, c); }));
@@ -1307,7 +1337,14 @@ function renderTab() {
 
 function renderAll() {
   if (ME && !P(ME) && (!SHARED || LOADED)) ME = null; if (!ME && (!SHARED || LOADED)) ME = allIds()[0] || null;
-  fillSelects(); renderTree(); renderDetail(); renderTab();
+  fillSelects(); renderTree(); renderDetail(); renderTab(); renderBirthdays();
+}
+function renderBirthdays() {
+  const up = allIds().map(id => ({ id, n: nextBirthday(P(id)) })).filter(x => x.n).sort((a, b) => a.n.days - b.n.days).slice(0, 8);
+  $('#bdCard').style.display = up.length ? '' : 'none';
+  $('#bdList').innerHTML = up.map(({ id, n }) => `<div><span>${n.days === 0 ? '🎂 ' : ''}<a href="#" data-bd="${id}">${esc(P(id).name)}</a> · ${fmtBorn({ bd: P(id).bd })}</span>
+    <span class="muted">${n.days === 0 ? 'today' : n.days === 1 ? 'tomorrow' : 'in ' + n.days + ' days'}${n.age ? ' · turns ' + n.age : ''}</span></div>`).join('');
+  $('#bdList').querySelectorAll('[data-bd]').forEach(a => a.onclick = e => { e.preventDefault(); SEL = a.dataset.bd; setView('tree'); renderDetail(); showTreeOf(VISIBLE.has(SEL) ? ROOT : topAncestor(SEL), SEL); });
 }
 
 /* ---------- wiring ---------- */
@@ -1330,16 +1367,23 @@ function askKids(a, b) {
     return;
   }
 }
+$('#apBdRow').innerHTML = bdSelects('ap');
 $('#apAdd').onclick = () => { let added = null; act(() => {
-  const rel = $('#apRel').value, of = $('#apOf').value, name = $('#apName').value, by = $('#apYear').value;
+  const rel = $('#apRel').value, of = $('#apOf').value, name = $('#apName').value, by = $('#apYear').value, bd = makeBd($('#apD').value, $('#apM').value);
   let id;
   if (rel) { if (!of) throw Error('Choose who this person is related to'); id = addRelative(of, rel, name, by, $('#apOther').value || null); }
   else id = addPerson(name, $('#apGender').value, by);
   if (!ME) ME = id;
   if (PENDING_PHOTO) P(id).photo = PENDING_PHOTO;
-  $('#apName').value = ''; $('#apYear').value = ''; setPending(null); toast('Added ' + P(id).name);
+  if (bd) P(id).bd = bd;
+  $('#apName').value = ''; $('#apYear').value = ''; $('#apD').value = ''; $('#apM').value = ''; setPending(null); toast('Added ' + P(id).name);
   if (rel === 'husband' || rel === 'wife') added = [of, id];
 }); if (added) askKids(...added); };
+function bdSelects(pre, bd) {
+  const d = bd ? +bd.slice(3) : 0, m = bd ? +bd.slice(0, 2) : 0;
+  return `<select id="${pre}D" aria-label="Birth day"><option value="">Day</option>${[...Array(31)].map((_, i) => `<option${i + 1 === d ? ' selected' : ''}>${i + 1}</option>`).join('')}</select>` +
+    `<select id="${pre}M" aria-label="Birth month"><option value="">Month</option>${MONTHS.map((n, i) => `<option value="${i + 1}"${i + 1 === m ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
+}
 function setPending(d) { PENDING_PHOTO = d; $('#apPrev').innerHTML = d ? `<img src="${d}" alt="">` : '?'; $('#apPhotoClr').style.display = d ? '' : 'none'; $('#apPhotoBtn').textContent = d ? 'Change' : 'Choose photo'; }
 $('#apPhotoBtn').onclick = () => $('#apPhoto').click();
 $('#apPhotoClr').onclick = () => setPending(null);
