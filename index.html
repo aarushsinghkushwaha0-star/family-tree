@@ -47,7 +47,7 @@ main{display:grid;grid-template-rows:auto 1fr 280px;overflow:hidden;min-width:0}
 .node.me rect.bg{fill:#f5f4ff;stroke:var(--acc);stroke-width:2.5}
 .node text{font-size:12.5px;fill:var(--ink)}
 .node text.ini{font-size:14px;font-weight:700}
-.node text.s{font-size:11px;fill:var(--mute)}
+.node .s{font-size:11px;fill:var(--mute);font-weight:400}
 .gen{font-size:12px;fill:#b3b9c6;font-weight:700;letter-spacing:.05em}
 .jump{cursor:pointer}.jump rect{fill:#fff;stroke:#c0567f}.jump text{font-size:10.5px;fill:#c0567f;font-weight:600}.jump:hover rect{fill:#fdf2f6}
 .av-ph{display:inline-flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:50%;background:#eef0f5;color:#5b6475;font-weight:700;font-size:22px;overflow:hidden;flex:none;border:3px solid var(--line)}
@@ -56,7 +56,16 @@ main{display:grid;grid-template-rows:auto 1fr 280px;overflow:hidden;min-width:0}
 .av-row .btns{display:flex;flex-direction:column;gap:6px}
 .photo-pick{display:flex;gap:10px;align-items:center}
 .photo-pick .av-ph{width:44px;height:44px;font-size:16px;border-width:2px}
-.node text.r{font-size:11.5px;fill:var(--acc);font-weight:600}
+.node .r{font-size:11.5px;fill:var(--acc);font-weight:600}
+.modal{position:fixed;inset:0;background:rgba(15,18,28,.55);display:none;align-items:center;justify-content:center;z-index:60;padding:16px}
+.modal.on{display:flex}
+.mbox{background:#fff;border-radius:16px;padding:16px;width:min(360px,100%);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.mbox h3{margin:0 0 10px;font-size:15px}
+#cropCv{display:block;margin:0 auto;border-radius:10px;background:#111;touch-action:none;cursor:grab}
+#cropCv:active{cursor:grabbing}
+.zrow{display:flex;align-items:center;gap:10px;margin:12px 0 4px;color:var(--mute)}
+.zrow input{flex:1;padding:0;accent-color:var(--acc)}
+.mbtns{display:flex;gap:8px;margin-top:12px}.mbtns .pri{margin-left:auto}
 .empty{padding:60px;text-align:center;color:var(--mute)}
 .bottom{border-top:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
 .tabs{display:flex;gap:4px;padding:6px 10px 0;border-bottom:1px solid var(--line)}
@@ -211,6 +220,13 @@ td.t{font-weight:600;color:var(--acc)}
 </main>
 </div>
 <nav id="mnav"><button data-v="tree" class="on"><b>🌳</b>Tree</button><button data-v="tools"><b>＋</b>Add &amp; ask</button><button data-v="list"><b>☰</b>Relations</button></nav>
+<div class="modal" id="crop"><div class="mbox">
+  <h3>Crop photo</h3>
+  <canvas id="cropCv"></canvas>
+  <div class="zrow"><span>－</span><input type="range" id="cropZ" min="1" max="4" step="0.01" value="1"><span>＋</span></div>
+  <div class="muted">Drag to move · pinch, scroll or slide to zoom</div>
+  <div class="mbtns"><button id="cropRot">⟳ Rotate</button><button id="cropCancel">Cancel</button><button class="pri" id="cropOk">Use photo</button></div>
+</div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -681,20 +697,71 @@ function save() {
   catch (e) { toast('Browser storage is full — remove some photos or Export a backup'); }
 }
 const initials = n => n.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
-// Shrink any photo to a 160×160 centre-cropped JPEG (~8 KB) so hundreds fit in browser storage.
+// Photos: the user crops a square in a dialog; we keep a 160×160 JPEG (~8 KB) so hundreds fit in browser storage.
 function readPhoto(file) {
   return new Promise((res, rej) => {
     const img = new Image(), url = URL.createObjectURL(file);
-    img.onload = () => {
-      const S = 160, c = document.createElement('canvas'); c.width = c.height = S;
-      const m = Math.min(img.naturalWidth, img.naturalHeight);
-      c.getContext('2d').drawImage(img, (img.naturalWidth - m) / 2, (img.naturalHeight - m) / 2, m, m, 0, 0, S, S);
-      URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', .82));
-    };
+    img.onload = () => { URL.revokeObjectURL(url); openCropper(img).then(res); };
     img.onerror = () => { URL.revokeObjectURL(url); rej(Error('Could not read that image')); };
     img.src = url;
   });
 }
+function openCropper(img) {
+  return new Promise(done => {
+    const cv = $('#cropCv'), ctx = cv.getContext('2d'), zr = $('#cropZ'), dpr = window.devicePixelRatio || 1;
+    const V = Math.min(300, window.innerWidth - 64);
+    cv.style.width = cv.style.height = V + 'px'; cv.width = cv.height = Math.round(V * dpr);
+    let src, s0, z, x, y;
+    const setSrc = c => { src = c; s0 = Math.max(V / src.width, V / src.height); z = 1; zr.value = 1; x = (V - src.width * s0) / 2; y = (V - src.height * s0) / 2; draw(); };
+    const fromImg = () => {  // downscale huge phone photos once so dragging stays smooth
+      const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c;
+    };
+    const clamp = () => { const sc = s0 * z; x = Math.min(0, Math.max(V - src.width * sc, x)); y = Math.min(0, Math.max(V - src.height * sc, y)); };
+    function draw() {
+      clamp(); const sc = s0 * z;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, V, V);
+      ctx.drawImage(src, x, y, src.width * sc, src.height * sc);
+      ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.beginPath(); ctx.rect(0, 0, V, V); ctx.arc(V / 2, V / 2, V / 2 - 2, 0, Math.PI * 2); ctx.fill('evenodd');
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(V / 2, V / 2, V / 2 - 2, 0, Math.PI * 2); ctx.stroke();
+    }
+    function zoomTo(nz, cx = V / 2, cy = V / 2) {
+      nz = Math.max(1, Math.min(4, nz)); const k = nz / z;
+      x = cx - (cx - x) * k; y = cy - (cy - y) * k; z = nz; zr.value = z; draw();
+    }
+    const pts = new Map(); let pinch = null;
+    cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.offsetX, e.offsetY]); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z }; } };
+    cv.onpointermove = e => {
+      if (!pts.has(e.pointerId)) return;
+      const [px, py] = pts.get(e.pointerId); pts.set(e.pointerId, [e.offsetX, e.offsetY]);
+      if (pts.size === 2 && pinch) { const [a, b] = [...pts.values()]; zoomTo(pinch.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); }
+      else if (pts.size === 1) { x += e.offsetX - px; y += e.offsetY - py; draw(); }
+    };
+    cv.onpointerup = cv.onpointercancel = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; };
+    cv.onwheel = e => { e.preventDefault(); zoomTo(z * (e.deltaY < 0 ? 1.08 : 1 / 1.08), e.offsetX, e.offsetY); };
+    zr.oninput = () => zoomTo(+zr.value);
+    $('#cropRot').onclick = () => { const c = document.createElement('canvas'); c.width = src.height; c.height = src.width; const g = c.getContext('2d'); g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(src, 0, 0); setSrc(c); };
+    const close = v => { $('#crop').classList.remove('on'); done(v); };
+    $('#cropCancel').onclick = () => close(null);
+    $('#crop').onclick = e => { if (e.target.id === 'crop') close(null); };
+    $('#cropOk').onclick = () => {
+      const S = 160, out = document.createElement('canvas'), sc = s0 * z; out.width = out.height = S;
+      out.getContext('2d').drawImage(src, -x / sc, -y / sc, V / sc, V / sc, 0, 0, S, S);
+      close(out.toDataURL('image/jpeg', .85));
+    };
+    $('#crop').classList.add('on'); setSrc(fromImg());
+  });
+}
+// Trim text with "…" so it fits a pixel width (measured with the page's real font).
+const _mc = document.createElement('canvas').getContext('2d');
+function fit(t, px, w, wt = 400) {
+  t = String(t ?? ''); _mc.font = `${wt} ${px}px ${fit.ff ||= getComputedStyle(document.body).fontFamily}`;
+  if (_mc.measureText(t).width <= w) return t;
+  while (t.length > 1 && _mc.measureText(t + '…').width > w) t = t.slice(0, -1);
+  return t.trimEnd() + '…';
+}
+const textW = (t, px, wt = 400) => { _mc.font = `${wt} ${px}px ${fit.ff ||= getComputedStyle(document.body).fontFamily}`; return _mc.measureText(t).width; };
 let PENDING_PHOTO = null;
 function act(fn) { try { fn(); save(); renderAll(); } catch (e) { toast(e.message); console.error(e); } }
 const label = id => { const p = P(id); return p.name + (p.by ? ' (' + p.by + ')' : ''); };
@@ -727,7 +794,7 @@ function updateOtherParent() {
 /* ---------- tree layout: classic descendant chart ----------
    Starts at one top ancestor; each person is drawn with their spouse(s) as a unit,
    children hang from the couple they were born to, and each subtree is centred under its parents. */
-const CW = 184, CH = 60, GAP = 26, SGAP = 22, RH = 132, PAD = 44;
+const CW = 204, CH = 60, GAP = 26, SGAP = 22, RH = 132, PAD = 44;
 let ROOT = null, VISIBLE = new Set();
 const maleFirst = (a, b) => (gender(a) === 'M' ? 0 : 1) - (gender(b) === 'M' ? 0 : 1);
 const byBirth = (a, b) => (P(a).by ?? 9999) - (P(b).by ?? 9999);
@@ -834,8 +901,9 @@ function renderTree() {
   }
   for (const id of X.keys()) {
     const p = P(id), x = X.get(id) - CW / 2, y = Y.get(id), col = p.gender === 'M' ? 'var(--m)' : 'var(--f)';
-    const sub = id === ME ? 'You (view-as)' : rel.get(id) || (ME ? 'not connected' : (p.by || ''));
-    const nm = p.name.length > 17 ? p.name.slice(0, 16) + '…' : p.name;
+    const TW = CW - 60 - 10, relTxt = id === ME ? 'You' : rel.get(id) || (ME ? 'not connected' : '');
+    const yr = p.by ? (relTxt ? ' · ' : 'b. ') + p.by : '', isRel = !!(ME && rel.get(id) && id !== ME);
+    const nm = fit(p.name, 12.5, TW), relFit = fit(relTxt, isRel ? 11.5 : 11, TW - textW(yr, 11), isRel ? 600 : 400);
     const inlaw = parentsOf(id).length && !parentsOf(id).some(q => VISIBLE.has(q));
     nodesSvg += `<g class="node${id === SEL ? ' sel' : ''}${id === ME ? ' me' : ''}" data-id="${id}" transform="translate(${x},${y})">
       <title>${esc(label(id))}${rel.get(id) ? ' — ' + esc(rel.get(id)) : ''}</title>
@@ -843,8 +911,8 @@ function renderTree() {
       ${p.photo ? `<image href="${p.photo}" x="9" y="9" width="42" height="42" clip-path="url(#avClip)" preserveAspectRatio="xMidYMid slice"/>`
         : `<circle cx="30" cy="30" r="21" fill="${p.gender === 'M' ? '#e8efff' : '#fdebf3'}"/><text x="30" y="35" text-anchor="middle" class="ini" fill="${col}">${esc(initials(p.name))}</text>`}
       <circle cx="30" cy="30" r="21.5" fill="none" stroke="${col}" stroke-width="2.5"/>
-      <text x="60" y="26">${esc(nm)}${p.by ? `<tspan class="s" dx="5">${p.by}</tspan>` : ''}</text>
-      <text x="60" y="45" class="${ME && rel.get(id) ? 'r' : 's'}">${esc(String(sub).length > 18 ? String(sub).slice(0, 17) + '…' : sub)}</text></g>`;
+      <text x="60" y="26">${esc(nm)}</text>
+      <text x="60" y="45"><tspan class="${isRel ? 'r' : 's'}">${esc(relFit)}</tspan><tspan class="s">${esc(yr)}</tspan></text></g>`;
     if (inlaw) nodesSvg += `<g class="jump" data-root="${topAncestor(id)}" transform="translate(${x + CW - 62},${y - 11})"><title>Show ${esc(p.name)}'s own family tree</title><rect width="58" height="20" rx="10"/><text x="29" y="14" text-anchor="middle">↑ family</text></g>`;
   }
   if (ZOOM == null) ZOOM = Math.max(.8, Math.min(1, (wrap.clientWidth - 10) / L.W));
@@ -967,8 +1035,8 @@ $('#apAdd').onclick = () => act(() => {
 function setPending(d) { PENDING_PHOTO = d; $('#apPrev').innerHTML = d ? `<img src="${d}" alt="">` : '?'; $('#apPhotoClr').style.display = d ? '' : 'none'; $('#apPhotoBtn').textContent = d ? 'Change' : 'Choose photo'; }
 $('#apPhotoBtn').onclick = () => $('#apPhoto').click();
 $('#apPhotoClr').onclick = () => setPending(null);
-$('#apPhoto').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) try { setPending(await readPhoto(f)); } catch (err) { toast(err.message); } };
-$('#dPhoto').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f || !SEL) return; try { const d = await readPhoto(f); act(() => { P(SEL).photo = d; }); } catch (err) { toast(err.message); } };
+$('#apPhoto').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) try { const d = await readPhoto(f); if (d) setPending(d); } catch (err) { toast(err.message); } };
+$('#dPhoto').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f || !SEL) return; try { const d = await readPhoto(f); if (d) act(() => { P(SEL).photo = d; }); } catch (err) { toast(err.message); } };
 $('#lnRel').onchange = () => $('#lnStatusWrap').style.display = $('#lnRel').value === 'spouse' ? '' : 'none';
 $('#lnGo').onclick = () => act(() => {
   const a = $('#lnA').value, b = $('#lnB').value, r = $('#lnRel').value;
