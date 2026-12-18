@@ -46,6 +46,12 @@ create policy "edit edges"  on edges  for all to authenticated using (is_editor(
 drop policy if exists "see own editor row" on editors;
 create policy "see own editor row" on editors for select to authenticated using (email = lower(auth.jwt() ->> 'email'));
 
+-- Table access for the API roles (newer projects grant nothing by default). The policies above still decide which rows.
+grant select on people, edges to anon, authenticated;
+grant insert, update, delete on people, edges to authenticated;
+grant select on editors to authenticated;
+grant execute on function is_editor() to anon, authenticated;
+
 -- Live updates for everyone who has the page open.
 do $$ begin
   alter publication supabase_realtime add table people, edges;
