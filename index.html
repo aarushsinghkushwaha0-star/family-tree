@@ -42,6 +42,8 @@ main{display:grid;grid-template-rows:auto 1fr 280px;overflow:hidden;min-width:0}
 #treeWrap{overflow:auto;background:radial-gradient(#e6e8ee 1px,transparent 1px) 0 0/18px 18px}
 #treeWrap svg{display:block}
 .node{cursor:pointer}
+.petc{cursor:pointer}.petc rect{fill:#fff8ec;stroke:#e8c98f}.petc:hover rect,.petc.sel rect{stroke:var(--acc);stroke-width:1.5}
+.petc text{font-size:11px;fill:var(--ink)}.petc text.em{font-size:12px}
 .node rect.bg{fill:#fff;stroke:#d9dde5}
 .node:hover rect.bg{stroke:var(--acc)}
 .node.sel rect.bg{stroke:var(--acc);stroke-width:2}
@@ -208,6 +210,18 @@ body:not(.ro) .ro-only{display:none!important}
   </div>
 
 
+  <div class="card" id="petCard">
+    <h3>Add pet</h3>
+    <label>Name</label><input id="ptName" placeholder="e.g. Moti">
+    <div class="row">
+      <div><label>Animal</label><span id="ptSpWrap"></span></div>
+      <div><label>Gender</label><select id="ptGender"><option value="M">Male</option><option value="F">Female</option></select></div>
+    </div>
+    <label>Owner</label><select id="ptOwn" class="people"></select>
+    <button class="pri mt" id="ptAdd">Add pet</button>
+    <div class="muted mt">Pets show under their owner in the tree. Add a photo or birthday after adding.</div>
+  </div>
+
   <div class="card" id="bdCard" style="display:none">
     <h3>Upcoming birthdays</h3>
     <div class="rel-list" id="bdList"></div>
@@ -362,6 +376,7 @@ class BPlusTree {
    names  : lower(name) \x01 id → id          (sorted listing + prefix search)
    edges  : a|TYPE|b → data                    (adjacency; prefix "a|PAR|" = a's parents)
             PAR (a's parent is b), CHI (a's child is b), SPO (spouse, {status}), SIB (explicit sibling)
+            PET (a owns pet b), OWN (pet a is owned by b) — pets stay out of the kinship search
    rules  : path code → kinship entry          ("F.yB.W" → Chachi)
    syn    : norm(word) | canonical → canonical (synonym lookup + autocomplete) */
 const DB = {
@@ -381,7 +396,23 @@ function siblingsOf(id) {
   s.delete(id); return [...s];
 }
 function isHalf(a, b) { const pa = parentsOf(a), pb = parentsOf(b); return pa.length === 2 && pb.length === 2 && pa.filter(x => pb.includes(x)).length === 1; }
-function allIds() { const o = []; for (const [, id] of DB.names.entries()) o.push(id); return o; }  // sorted by name
+function allIds() { const o = []; for (const [, id] of DB.names.entries()) if (!isPet(id)) o.push(id); return o; }  // people, sorted by name
+function petIds() { const o = []; for (const [, id] of DB.names.entries()) if (isPet(id)) o.push(id); return o; }
+const isPet = id => P(id)?.kind === 'pet';
+const petsOf = id => scan(id + '|PET|').map(x => x.id);
+const ownersOf = id => scan(id + '|OWN|').map(x => x.id);
+const SPECIES = { dog: '🐕', cat: '🐈', cow: '🐄', buffalo: '🐃', goat: '🐐', parrot: '🦜', bird: '🐦', fish: '🐟', rabbit: '🐇', horse: '🐎', hen: '🐓', other: '🐾' };
+const petIcon = id => SPECIES[P(id).sp] || '🐾';
+function addPet(name, sp, g, owner) {
+  const id = addPerson(name, g);
+  Object.assign(P(id), { kind: 'pet', sp: SPECIES[sp] ? sp : 'other' });
+  if (owner) linkPet(owner, id);
+  return id;
+}
+function linkPet(owner, pet) {
+  if (!isPet(pet) || isPet(owner)) throw Error('Pick a person as the owner');
+  DB.edges.insert(owner + '|PET|' + pet, 1); DB.edges.insert(pet + '|OWN|' + owner, 1);
+}
 
 function addPerson(name, g, by) {
   name = (name || '').trim(); if (!name) throw Error('Name is required');
@@ -418,7 +449,7 @@ function nextBirthday(p, now = new Date()) {
 }
 function deletePerson(id) {
   const p = P(id); const own = [...DB.edges.prefix(id + '|')].map(([k]) => k);
-  for (const k of own) { const [a, t, b] = k.split('|'); DB.edges.delete(k); DB.edges.delete(b + '|' + ({ PAR: 'CHI', CHI: 'PAR' }[t] || t) + '|' + a); }
+  for (const k of own) { const [a, t, b] = k.split('|'); DB.edges.delete(k); DB.edges.delete(b + '|' + ({ PAR: 'CHI', CHI: 'PAR', PET: 'OWN', OWN: 'PET' }[t] || t) + '|' + a); }
   DB.names.delete(p.name.toLowerCase() + '\x01' + id); DB.people.delete(id);
 }
 function isAncestor(a, d) {          // is a an ancestor of d?
@@ -450,7 +481,7 @@ function linkSibling(a, b) {
   for (const x of group) for (const y of group) if (x !== y && !siblingsOf(x).includes(y)) DB.edges.insert(x + '|SIB|' + y, 1);
 }
 function unlink(type, a, b) {
-  const rev = { PAR: 'CHI', CHI: 'PAR' }[type] || type;
+  const rev = { PAR: 'CHI', CHI: 'PAR', PET: 'OWN', OWN: 'PET' }[type] || type;
   DB.edges.delete(a + '|' + type + '|' + b); DB.edges.delete(b + '|' + rev + '|' + a);
 }
 function addRelative(ofId, rel, name, by, otherParent) {
@@ -466,7 +497,7 @@ function addRelative(ofId, rel, name, by, otherParent) {
 }
 function exportData() {
   const people = [...DB.people.entries()].map(([, p]) => p), edges = [];
-  for (const [k, v] of DB.edges.entries()) { const [a, t, b] = k.split('|'); if (t === 'PAR') edges.push([t, a, b]); else if ((t === 'SPO' || t === 'SIB') && a < b) edges.push([t, a, b, v.status]); }
+  for (const [k, v] of DB.edges.entries()) { const [a, t, b] = k.split('|'); if (t === 'PAR') edges.push([t, a, b]); else if (t === 'OWN') edges.push(['PET', a, b]); else if ((t === 'SPO' || t === 'SIB') && a < b) edges.push([t, a, b, v.status]); }
   return { app: 'kutumb', v: 1, seq: DB.seq, people, edges };
 }
 function importData(d) {
@@ -476,6 +507,7 @@ function importData(d) {
     if (t === 'PAR') { DB.edges.insert(a + '|PAR|' + b, 1); DB.edges.insert(b + '|CHI|' + a, 1); }
     else if (t === 'SPO') linkSpouse(a, b, s || 'married');
     else if (t === 'SIB') { DB.edges.insert(a + '|SIB|' + b, 1); DB.edges.insert(b + '|SIB|' + a, 1); }
+    else if (t === 'PET') { DB.edges.insert(a + '|OWN|' + b, 1); DB.edges.insert(b + '|PET|' + a, 1); }   // a = pet, b = owner
   }
   DB.seq = d.seq || (d.people.length + 1);
 }
@@ -885,14 +917,14 @@ const canEdit = () => !PREVIEW;   // shared tree: anyone may edit; old versions 
 function setCloud(state, msg) { const c = $('#cloud'); c.className = 'cloud ' + state; c.textContent = msg; }
 // A change = diff of the tree before and after; only changed rows are sent.
 function snap() { const d = exportData(); return { people: new Map(d.people.map(p => [p.id, JSON.stringify(p)])), edges: new Map(d.edges.map(e => [e.slice(0, 3).join('|'), e])) }; }
-const toRow = p => ({ id: p.id, name: p.name, gender: p.gender, birth_year: p.by ?? null, birth_md: p.bd ?? null, photo: p.photo ?? null });
+const toRow = p => ({ id: p.id, name: p.name, gender: p.gender, birth_year: p.by ?? null, birth_md: p.bd ?? null, kind: p.kind ?? null, species: p.sp ?? null, photo: p.photo ?? null });
 async function fetchAll(table) {
   const out = [];
   for (let i = 0; ; i += 1000) { const { data, error } = await sb.from(table).select('*').range(i, i + 999); if (error) throw error; out.push(...data); if (data.length < 1000) return out; }
 }
 async function cloudLoad() {
   const [pp, ee] = await Promise.all([fetchAll('people'), fetchAll('edges')]);
-  importData({ people: pp.map(r => ({ id: r.id, name: r.name, gender: r.gender, by: r.birth_year, ...(r.birth_md ? { bd: r.birth_md } : {}), ...(r.photo ? { photo: r.photo } : {}) })), edges: ee.map(r => [r.t, r.a, r.b, r.status]) });
+  importData({ people: pp.map(r => ({ id: r.id, name: r.name, gender: r.gender, by: r.birth_year, ...(r.birth_md ? { bd: r.birth_md } : {}), ...(r.kind ? { kind: r.kind, sp: r.species } : {}), ...(r.photo ? { photo: r.photo } : {}) })), edges: ee.map(r => [r.t, r.a, r.b, r.status]) });
   LOADED = true;
 }
 function cloudPush(before, after) {
@@ -922,12 +954,12 @@ function summarize(before, after, pUp, pDel, eUp, eDel) {
     const old = before.people.get(r.id);
     if (!old) { out.push('Added ' + r.name); continue; }
     const o = JSON.parse(old), n = JSON.parse(after.people.get(r.id));
-    const photoOnly = o.name === n.name && o.gender === n.gender && o.by === n.by && o.bd === n.bd;
+    const photoOnly = o.name === n.name && o.gender === n.gender && o.by === n.by && o.bd === n.bd && o.sp === n.sp;
     out.push((photoOnly ? (n.photo ? 'Photo: ' : 'Removed photo: ') : 'Edited ') + n.name);
   }
   for (const id of pDel) out.push('Removed ' + nm(before.people, id));
   if (!pUp.length && !pDel.length) {
-    const word = { PAR: 'parent of', SPO: 'spouse of', SIB: 'sibling of' };
+    const word = { PAR: 'parent of', SPO: 'spouse of', SIB: 'sibling of', PET: 'pet of' };
     for (const e of eUp) out.push(e.t === 'PAR' ? `${nm(after.people, e.b)} is parent of ${nm(after.people, e.a)}` : `${nm(after.people, e.a)} ${e.status && e.status !== 'married' ? e.status + ' from' : word[e.t]} ${nm(after.people, e.b)}`);
     for (const e of eDel) out.push('Unlinked ' + nm(before.people, e[1]) + ' & ' + nm(before.people, e[2]));
   }
@@ -962,7 +994,7 @@ async function previewVersion(id) {
     (r.data || []).forEach(x => photos[x.hash] = x.data);
   }
   PREVIEW = id; $('#hiModal').classList.remove('on'); document.body.classList.add('preview');
-  importData({ people: data.data.people.map(p => ({ id: p.id, name: p.name, gender: p.gender, by: p.by, ...(p.bd ? { bd: p.bd } : {}), ...(p.ph && photos[p.ph] ? { photo: photos[p.ph] } : {}) })), edges: data.data.edges });
+  importData({ people: data.data.people.map(p => ({ id: p.id, name: p.name, gender: p.gender, by: p.by, ...(p.bd ? { bd: p.bd } : {}), ...(p.kind ? { kind: p.kind, sp: p.sp } : {}), ...(p.ph && photos[p.ph] ? { photo: photos[p.ph] } : {}) })), edges: data.data.edges });
   const when = new Date(data.updated_at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   $('#pvBar').innerHTML = `<span>Viewing version <b>#${id}</b> · ${when}</span>
     ${IS_OWNER ? '<button class="pri sm" id="pvRestore">Restore this version</button>' : ''}
@@ -1069,7 +1101,13 @@ async function refreshRequests() {
   $$('#edReqs [data-rj]').forEach(b => b.onclick = () => { if (confirm('Reject ' + b.dataset.rj + '?')) call('reject_request', b.dataset.rj, 'Request rejected'); });
   $$('#edList [data-rm]').forEach(b => b.onclick = () => { if (confirm('Stop ' + b.dataset.rm + ' from editing?')) call('remove_editor', b.dataset.rm, 'Removed'); });
 }
-const label = id => { const p = P(id); return p.name + (p.by ? ' (' + p.by + ')' : ''); };
+const label = id => { const p = P(id); return (p.kind === 'pet' ? petIcon(id) + ' ' : '') + p.name + (p.by ? ' (' + p.by + ')' : ''); };
+// Show someone in the tree; a pet is shown at its owner's card.
+function focusOn(id) {
+  const f = isPet(id) ? ownersOf(id)[0] : id;
+  if (f && !VISIBLE.has(f)) ROOT = topAncestor(f);
+  showTreeOf(ROOT, f || id);
+}
 
 function fillSelects() {
   const ids = allIds();
@@ -1220,10 +1258,27 @@ function renderTree() {
       <text x="60" y="45"><tspan class="${isRel ? 'r' : 's'}">${esc(relFit)}</tspan><tspan class="s">${esc(yr)}</tspan></text></g>`;
     if (inlaw) nodesSvg += `<g class="jump" data-root="${topAncestor(id)}" transform="translate(${x + CW - 62},${y - 11})"><title>Show ${esc(p.name)}'s own family tree</title><rect width="58" height="20" rx="10"/><text x="29" y="14" text-anchor="middle">↑ family</text></g>`;
   }
+  const drawn = new Set();
+  for (const id of X.keys()) {
+    const pets = petsOf(id).filter(q => !drawn.has(q)); if (!pets.length) continue;
+    pets.forEach(q => drawn.add(q));
+    let px = X.get(id) + CW / 2;                      // right-aligned under the card, clear of the line to the children
+    const py = Y.get(id) + CH + 5, room = CW / 2 - 10;
+    const one = pets.length === 1, chips = one ? pets : pets.slice(0, 4);
+    for (const q of chips.reverse()) {
+      const txt = one ? fit(P(q).name, 11, room - 30) : '', w = one ? Math.min(room, 30 + textW(txt, 11)) : 24;
+      px -= w;
+      nodesSvg += `<g class="petc${q === SEL ? ' sel' : ''}" data-id="${q}" transform="translate(${px},${py})"><title>${esc(label(q))} — pet of ${esc(ownersOf(q).map(o => P(o).name).join(' & '))}</title>
+        <rect width="${w}" height="20" rx="10"/>${P(q).photo ? `<clipPath id="pc${q}"><circle cx="10" cy="10" r="8"/></clipPath><image href="${P(q).photo}" x="2" y="2" width="16" height="16" clip-path="url(#pc${q})"/>` : `<text x="${one ? 11 : 12}" y="14.5" text-anchor="middle" class="em">${petIcon(q)}</text>`}
+        ${one ? `<text x="23" y="14">${esc(txt)}</text>` : ''}</g>`;
+      px -= 4;
+    }
+    if (pets.length > 4) nodesSvg += `<g class="petc" data-id="${pets[4]}" transform="translate(${px - 28},${py})"><rect width="28" height="20" rx="10"/><text x="14" y="14" text-anchor="middle">+${pets.length - 4}</text></g>`;
+  }
   if (ZOOM == null) ZOOM = Math.max(.8, Math.min(1, (wrap.clientWidth - 10) / L.W));
   wrap.dataset.w = L.W; wrap.dataset.h = L.H;
   wrap.innerHTML = `<svg width="${L.W * ZOOM}" height="${L.H * ZOOM}" viewBox="0 0 ${L.W} ${L.H}"><defs><clipPath id="avClip"><circle cx="30" cy="30" r="21"/></clipPath></defs>${bands}${lines}${nodesSvg}</svg>`;
-  wrap.querySelectorAll('.node').forEach(n => n.onclick = () => { SEL = n.dataset.id; renderDetail(); renderTree(); });
+  wrap.querySelectorAll('.node,.petc').forEach(n => n.onclick = () => { SEL = n.dataset.id; renderDetail(); renderTree(); });
   wrap.querySelectorAll('.jump').forEach(j => j.onclick = e => { e.stopPropagation(); showTreeOf(j.dataset.root); });
   if (!renderTree.centered && ME && VISIBLE.has(ME)) { renderTree.centered = true; wrap.querySelector('.node.me')?.scrollIntoView({ block: 'center', inline: 'center' }); }
 }
@@ -1246,6 +1301,7 @@ function parentHint(id) {
 function renderDetail() {
   const box = $('#detail');
   if (!SEL || !P(SEL)) { box.style.display = 'none'; return; }
+  if (isPet(SEL)) return renderPetDetail(box);
   const p = P(SEL); box.style.display = '';
   const item = (id, type, extra = '') => `<div><span>${esc(label(id))}${extra}</span><button class="sm ed" data-un="${type}|${SEL}|${id}" title="Remove link">✕</button></div>`;
   const sib = siblingsOf(SEL);
@@ -1264,7 +1320,9 @@ function renderDetail() {
       ${spousesOf(SEL).map(s => `<div><span>${esc(label(s.id))} · spouse</span><span style="display:flex;gap:4px"><select class="sm" data-st="${s.id}" ${canEdit() ? '' : 'disabled'} style="width:auto;padding:2px 4px;font-size:12px">${['married', 'divorced', 'widowed'].map(o => `<option${o === s.status ? ' selected' : ''}>${o}</option>`).join('')}</select><button class="sm ed" data-un="SPO|${SEL}|${s.id}">✕</button></span></div>`).join('')}
       ${sib.map(id => xsibsOf(SEL).includes(id) ? item(id, 'SIB', ' · sibling') : `<div><span>${esc(label(id))} · sibling${isHalf(SEL, id) ? ' (half)' : ''}</span></div>`).join('')}
       ${childrenOf(SEL).map(id => item(id, 'CHI', ' · child')).join('')}
+      ${petsOf(SEL).map(id => item(id, 'PET', ' · pet')).join('')}
     </div>
+    <button class="sm mt ed" id="dAddPet">🐾 Add a pet of ${esc(p.name.split(' ')[0])}</button>
     `;
   $('#dGender').value = p.gender;
   box.querySelectorAll('[data-par]').forEach(b => b.onclick = () => act(() => { linkParent(SEL, b.dataset.par); toast('Linked'); }));
@@ -1272,6 +1330,7 @@ function renderDetail() {
   $('#dPhotoBtn').onclick = () => $('#dPhoto').click();
   if ($('#dPhotoDel')) $('#dPhotoDel').onclick = () => act(() => { delete P(SEL).photo; });
   $('#dClose').onclick = () => { SEL = null; renderDetail(); renderTree(); };
+  $('#dAddPet').onclick = () => { $('#ptOwn').value = SEL; setView('tools'); $('#petCard').scrollIntoView({ block: 'start' }); $('#ptName').focus(); };
   $('#dAddRel').onclick = () => { setView('tools'); $('#addCard').scrollIntoView({ block: 'start' }); $('#apName').focus(); };
   $('#dSave').onclick = () => act(() => updatePerson(SEL, { name: $('#dName').value, gender: $('#dGender').value, by: $('#dYear').value, bd: makeBd($('#dD').value, $('#dM').value) }));
   $('#dMe').onclick = () => { ME = SEL; save(); renderAll(); };
@@ -1282,6 +1341,32 @@ function renderDetail() {
 }
 
 /* ---------- results ---------- */
+function renderPetDetail(box) {
+  const p = P(SEL), owners = ownersOf(SEL); box.style.display = '';
+  const others = allIds().filter(id => !owners.includes(id));
+  box.innerHTML = `<button class="dclose" id="dClose" title="Close">×</button><h3>Selected pet</h3>
+    <div class="av-row"><span class="av-ph" style="border-color:#e8c98f;font-size:26px">${p.photo ? `<img src="${p.photo}" alt="">` : petIcon(SEL)}</span>
+      <div class="ro-only"><div class="ro-name">${esc(p.name)}</div><div class="muted">${p.sp ? p.sp[0].toUpperCase() + p.sp.slice(1) : 'Pet'}${fmtBorn(p) ? ' · born ' + fmtBorn(p) : ''}</div></div>
+      <div class="btns ed"><button class="sm" id="dPhotoBtn">${p.photo ? 'Change photo' : 'Add photo'}</button>${p.photo ? '<button class="sm danger" id="dPhotoDel">Remove photo</button>' : ''}</div></div>
+    <input id="dName" class="ed" value="${esc(p.name)}">
+    <div class="row mt ed">${speciesSelect('dSp', p.sp)}<select id="dGender"><option value="M">Male</option><option value="F">Female</option></select></div>
+    <div class="row mt ed"><input id="dYear" type="number" placeholder="Birth year" value="${p.by ?? ''}"></div>
+    <div class="row mt ed bd-row"><span class="muted" style="flex:0 0 auto;align-self:center">Birthday</span>${bdSelects('d', p.bd)}</div>
+    <div class="row mt ed"><button class="pri" id="dSave">Save</button><button class="danger" id="dDel">Delete</button></div>
+    <div class="rel-list mt">
+      ${owners.map(id => `<div><span>${esc(label(id))} · owner</span><button class="sm ed" data-un="OWN|${SEL}|${id}" title="Remove owner">✕</button></div>`).join('') || '<div class="muted">No owner recorded.</div>'}
+    </div>
+    ${others.length ? `<div class="row mt ed"><select id="dOwn">${others.map(id => `<option value="${id}">${esc(label(id))}</option>`).join('')}</select><button class="sm" id="dOwnAdd" style="flex:0 0 auto">＋ Owner</button></div>` : ''}`;
+  $('#dGender').value = p.gender;
+  $('#dClose').onclick = () => { SEL = null; renderDetail(); renderTree(); };
+  $('#dPhotoBtn').onclick = () => $('#dPhoto').click();
+  if ($('#dPhotoDel')) $('#dPhotoDel').onclick = () => act(() => { delete P(SEL).photo; });
+  $('#dSave').onclick = () => act(() => { updatePerson(SEL, { name: $('#dName').value, gender: $('#dGender').value, by: $('#dYear').value, bd: makeBd($('#dD').value, $('#dM').value) }); P(SEL).sp = $('#dSp').value; });
+  $('#dDel').onclick = () => { if (confirm('Delete ' + p.name + '?')) act(() => { deletePerson(SEL); SEL = null; }); };
+  if ($('#dOwnAdd')) $('#dOwnAdd').onclick = () => act(() => linkPet($('#dOwn').value, SEL));
+  box.querySelectorAll('[data-un]').forEach(b => b.onclick = () => act(() => { const [t, a, c] = b.dataset.un.split('|'); unlink(t, a, c); }));
+}
+const speciesSelect = (id, v) => `<select id="${id}">${Object.entries(SPECIES).map(([k, e]) => `<option value="${k}"${k === v ? ' selected' : ''}>${e} ${k[0].toUpperCase() + k.slice(1)}</option>`).join('')}</select>`;
 function relCard(a, b) {
   const r = relate(a, b);
   if (!r) return `<div class="res">${esc(P(b).name)} is not connected to ${esc(P(a).name)} in this tree.</div>`;
@@ -1340,11 +1425,11 @@ function renderAll() {
   fillSelects(); renderTree(); renderDetail(); renderTab(); renderBirthdays();
 }
 function renderBirthdays() {
-  const up = allIds().map(id => ({ id, n: nextBirthday(P(id)) })).filter(x => x.n).sort((a, b) => a.n.days - b.n.days).slice(0, 8);
+  const up = [...allIds(), ...petIds()].map(id => ({ id, n: nextBirthday(P(id)) })).filter(x => x.n).sort((a, b) => a.n.days - b.n.days).slice(0, 8);
   $('#bdCard').style.display = up.length ? '' : 'none';
-  $('#bdList').innerHTML = up.map(({ id, n }) => `<div><span>${n.days === 0 ? '🎂 ' : ''}<a href="#" data-bd="${id}">${esc(P(id).name)}</a> · ${fmtBorn({ bd: P(id).bd })}</span>
+  $('#bdList').innerHTML = up.map(({ id, n }) => `<div><span>${n.days === 0 ? '🎂 ' : ''}<a href="#" data-bd="${id}">${isPet(id) ? petIcon(id) + ' ' : ''}${esc(P(id).name)}</a> · ${fmtBorn({ bd: P(id).bd })}</span>
     <span class="muted">${n.days === 0 ? 'today' : n.days === 1 ? 'tomorrow' : 'in ' + n.days + ' days'}${n.age ? ' · turns ' + n.age : ''}</span></div>`).join('');
-  $('#bdList').querySelectorAll('[data-bd]').forEach(a => a.onclick = e => { e.preventDefault(); SEL = a.dataset.bd; setView('tree'); renderDetail(); showTreeOf(VISIBLE.has(SEL) ? ROOT : topAncestor(SEL), SEL); });
+  $('#bdList').querySelectorAll('[data-bd]').forEach(a => a.onclick = e => { e.preventDefault(); SEL = a.dataset.bd; setView('tree'); renderDetail(); focusOn(SEL); });
 }
 
 /* ---------- wiring ---------- */
@@ -1368,6 +1453,11 @@ function askKids(a, b) {
   }
 }
 $('#apBdRow').innerHTML = bdSelects('ap');
+$('#ptSpWrap').innerHTML = speciesSelect('ptSp', 'dog');
+$('#ptAdd').onclick = () => act(() => {
+  const id = addPet($('#ptName').value, $('#ptSp').value, $('#ptGender').value, $('#ptOwn').value);
+  $('#ptName').value = ''; SEL = id; toast('Added ' + P(id).name);
+});
 $('#apAdd').onclick = () => { let added = null; act(() => {
   const rel = $('#apRel').value, of = $('#apOf').value, name = $('#apName').value, by = $('#apYear').value, bd = makeBd($('#apD').value, $('#apM').value);
   let id;
@@ -1418,7 +1508,7 @@ $('#q').oninput = () => {
   const hits = []; for (const [, id] of DB.names.prefix(v)) { hits.push(id); if (hits.length > 10) break; }
   dd.innerHTML = hits.length ? hits.map(id => `<div data-id="${id}">${esc(label(id))}</div>`).join('') : '<div class="muted">No match (prefix search)</div>';
   dd.style.display = 'block';
-  dd.querySelectorAll('[data-id]').forEach(d => d.onclick = () => { SEL = d.dataset.id; dd.style.display = 'none'; $('#q').value = ''; renderDetail(); if (!VISIBLE.has(SEL)) ROOT = topAncestor(SEL); showTreeOf(ROOT, SEL); });
+  dd.querySelectorAll('[data-id]').forEach(d => d.onclick = () => { SEL = d.dataset.id; dd.style.display = 'none'; $('#q').value = ''; renderDetail(); focusOn(SEL); });
 };
 document.addEventListener('click', e => { if (!e.target.closest('.search')) $('#qdd').style.display = 'none'; });
 
