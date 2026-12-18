@@ -37,11 +37,13 @@ main{display:grid;grid-template-rows:auto 1fr 280px;overflow:hidden;min-width:0}
 .toolbar select{width:auto}
 .toolbar .muted{white-space:nowrap}
 .toolbar .lg{display:flex;gap:12px;color:var(--mute);font-size:12px;margin-left:auto;align-items:center}
-@media (max-width:1450px){.toolbar .lg{display:none}}
+@media (max-width:1700px){.toolbar .lg{display:none}}
+.toolbar .lg span{white-space:nowrap}
 .dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 #treeWrap{overflow:auto;background:radial-gradient(#e6e8ee 1px,transparent 1px) 0 0/18px 18px}
 #treeWrap svg{display:block}
 .node{cursor:pointer}
+.pill.pp{cursor:pointer}.pill.pp:hover{background:var(--acc2);color:var(--acc)}
 .petc{cursor:pointer}.petc rect{fill:#fff8ec;stroke:#e8c98f}.petc:hover rect,.petc.sel rect{stroke:var(--acc);stroke-width:1.5}
 .petc text{font-size:11px;fill:var(--ink)}.petc text.em{font-size:12px}
 .node rect.bg{fill:#fff;stroke:#d9dde5}
@@ -145,7 +147,8 @@ body:not(.ro) .ro-only{display:none!important}
   .toolbar{padding:8px 10px;gap:6px;flex-wrap:wrap}
   #treeCount{display:none}
   .toolbar .lg{display:none}
-  .toolbar select{flex:1;min-width:0}
+  .toolbar select{flex:1 1 34%;min-width:0}
+  .toolbar #lang{flex:1 1 100%;order:9}
   #treeWrap{padding-bottom:70px;touch-action:pan-x pan-y}
   #mnav{display:flex;position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);z-index:40;padding-bottom:env(safe-area-inset-bottom)}
   #mnav button{flex:1;border:none;border-radius:0;background:none;padding:8px 0 7px;font-size:12px;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:1px}
@@ -258,7 +261,7 @@ body:not(.ro) .ro-only{display:none!important}
 
 <main>
   <div class="toolbar">
-    <span class="muted">Tree of</span><select id="treeRoot"></select><span class="muted">View as</span><select id="viewAs" class="people"></select><span class="muted" id="treeCount"></span>
+    <span class="muted">Tree of</span><select id="treeRoot"></select><span class="muted">View as</span><select id="viewAs" class="people"></select><select id="lang" title="Language for relation names" style="width:auto"><option value="hi">हिंदी Hindi names</option><option value="kn">ಕನ್ನಡ Kannada names</option></select><span class="muted" id="treeCount"></span>
     <button class="sm" id="zIn">＋</button><button class="sm" id="zOut">－</button><button class="sm" id="zFit">Fit</button>
     <div class="lg"><span><i class="dot" style="background:var(--m)"></i>male</span><span><i class="dot" style="background:var(--f)"></i>female</span>
       <span style="color:#c0567f">── married</span><span style="color:#c0567f">- - divorced</span><span style="color:#c0567f">··· widowed</span></div>
@@ -664,6 +667,65 @@ const IN_LAW_TEMPLATES = [
   ['X.M.Z.H','Mausiya Sasur','Mausa Sasur','Spouse\'s mother\'s sister\'s husband'],
 ];
 
+/* ---------- Kannada kinship terms ----------
+   Same path codes as the Hindi table. "Anna|Thamma" = pick by age compared with YOU (elder|younger):
+   in Kannada, father's brother's and mother's sister's children are called Anna/Akka/Thamma/Thangi.
+   "m:" / "f:" = only when you are male / female (a man's sister's son is his Aliya, a woman's is her Maga). */
+const KN_RULES = [
+  ['F','Appa','ಅಪ್ಪ, Tande, ತಂದೆ, Appaji, Pappa'], ['M','Amma','ಅಮ್ಮ, Taayi, ತಾಯಿ, Avva, Ammaji'],
+  ['H','Ganda','ಗಂಡ, Pati, Yajamanru'], ['W','Hendathi','ಹೆಂಡತಿ, Hendti, Patni'],
+  ['S','Maga','ಮಗ, Putra'], ['D','Magalu','ಮಗಳು, Putri'],
+  ['eB','Anna','ಅಣ್ಣ, Annayya'], ['yB','Thamma','ತಮ್ಮ'], ['B','Anna / Thamma','ಸೋದರ, Sodara'],
+  ['eZ','Akka','ಅಕ್ಕ, Akkayya'], ['yZ','Thangi','ತಂಗಿ'], ['Z','Akka / Thangi','ಸೋದರಿ, Sodari'],
+  ['F.F','Ajja','ಅಜ್ಜ, Thatha, ತಾತ'], ['F.M','Ajji','ಅಜ್ಜಿ, Avva'], ['M.F','Ajja','ಅಜ್ಜ, Thatha, ತಾತ'], ['M.M','Ajji','ಅಜ್ಜಿ, Avva'],
+  ...['F.F.F','F.M.F','M.F.F','M.M.F'].map(c => [c,'Muttajja','ಮುತ್ತಜ್ಜ']), ...['F.F.M','F.M.M','M.F.M','M.M.M'].map(c => [c,'Muttajji','ಮುತ್ತಜ್ಜಿ']),
+  ['F.F.B','Ajja','ಅಜ್ಜ, Thatha'], ['F.F.Z','Ajji','ಅಜ್ಜಿ'], ['M.F.B','Ajja','ಅಜ್ಜ, Thatha'], ['M.M.Z','Ajji','ಅಜ್ಜಿ'],
+  ['F.F.W','Mala-ajji','ಮಲ-ಅಜ್ಜಿ'], ['M.F.W','Mala-ajji','ಮಲ-ಅಜ್ಜಿ'],
+  // father's side
+  ['F.eB','Doddappa','ದೊಡ್ಡಪ್ಪ, Doddappaji'], ['F.yB','Chikkappa','ಚಿಕ್ಕಪ್ಪ, Kaka, Chikkappaji'], ['F.B','Doddappa / Chikkappa',''],
+  ['F.eB.W','Doddamma','ದೊಡ್ಡಮ್ಮ'], ['F.yB.W','Chikkamma','ಚಿಕ್ಕಮ್ಮ, Kaki'], ['F.B.W','Doddamma / Chikkamma',''],
+  ['F.Z','Atthe','ಅತ್ತೆ, Sodaratthe, ಸೋದರತ್ತೆ'], ['F.Z.H','Maava','ಮಾವ, Maavayya'],
+  // mother's side
+  ['M.B','Maava','ಮಾವ, Sodaramaava, ಸೋದರಮಾವ'], ['M.B.W','Atthe','ಅತ್ತೆ'],
+  ['M.eZ','Doddamma','ದೊಡ್ಡಮ್ಮ'], ['M.yZ','Chikkamma','ಚಿಕ್ಕಮ್ಮ'], ['M.Z','Doddamma / Chikkamma',''],
+  ['M.eZ.H','Doddappa','ದೊಡ್ಡಪ್ಪ'], ['M.yZ.H','Chikkappa','ಚಿಕ್ಕಪ್ಪ'], ['M.Z.H','Doddappa / Chikkappa',''],
+  // cousins: parallel cousins are brothers and sisters, cross cousins get in-law words
+  ['F.B.S','Anna|Thamma','ಅಣ್ಣ, ತಮ್ಮ, Doddappana/Chikkappana maga, Cousin'], ['F.B.D','Akka|Thangi','ಅಕ್ಕ, ತಂಗಿ, Cousin'],
+  ['M.Z.S','Anna|Thamma','ಅಣ್ಣ, ತಮ್ಮ, Doddammana/Chikkammana maga, Cousin'], ['M.Z.D','Akka|Thangi','ಅಕ್ಕ, ತಂಗಿ, Cousin'],
+  ['F.Z.S','Bhava|Maiduna','ಭಾವ, ಮೈದುನ, Attheya maga'], ['F.Z.D','Atthige|Naadini','ಅತ್ತಿಗೆ, ನಾದಿನಿ, Attheya magalu'],
+  ['M.B.S','Bhava|Maiduna','ಭಾವ, ಮೈದುನ, Maavana maga'], ['M.B.D','Atthige|Naadini','ಅತ್ತಿಗೆ, ನಾದಿನಿ, Maavana magalu'],
+  // step / multiple marriages
+  ['F.W','Malathaayi','ಮಲತಾಯಿ, Chikkamma'], ['M.H','Malatande','ಮಲತಂದೆ'], ['H.W','Savati','ಸವತಿ'],
+  ['H.S','Mala-maga','ಮಲ-ಮಗ'], ['H.D','Mala-magalu','ಮಲ-ಮಗಳು'], ['W.S','Mala-maga','ಮಲ-ಮಗ'], ['W.D','Mala-magalu','ಮಲ-ಮಗಳು'],
+  // siblings' families
+  ['eB.W','Atthige','ಅತ್ತಿಗೆ'], ['yB.W','Naadini','ನಾದಿನಿ, Thammana hendathi'], ['B.W','Atthige / Naadini',''],
+  ['eZ.H','Bhava','ಭಾವ'], ['yZ.H','Maiduna','ಮೈದುನ, Bhava, Thangiya ganda'], ['Z.H','Bhava / Maiduna',''],
+  ['m:B.S','Maga','ಮಗ, Annana/Thammana maga'], ['m:B.D','Magalu','ಮಗಳು'], ['m:Z.S','Aliya','ಅಳಿಯ, Sodaraliya, ಸೋದರಳಿಯ'], ['m:Z.D','Sose','ಸೊಸೆ, Sodarasose, ಸೋದರಸೊಸೆ'],
+  ['f:B.S','Aliya','ಅಳಿಯ, Sodaraliya, ಸೋದರಳಿಯ'], ['f:B.D','Sose','ಸೊಸೆ, Sodarasose, ಸೋದರಸೊಸೆ'], ['f:Z.S','Maga','ಮಗ, Akkana/Thangiya maga'], ['f:Z.D','Magalu','ಮಗಳು'],
+  ['H.B.S','Maga','ಮಗ'], ['H.B.D','Magalu','ಮಗಳು'], ['H.Z.S','Aliya','ಅಳಿಯ'], ['H.Z.D','Sose','ಸೊಸೆ'],
+  ['W.Z.S','Maga','ಮಗ'], ['W.Z.D','Magalu','ಮಗಳು'], ['W.B.S','Aliya','ಅಳಿಯ'], ['W.B.D','Sose','ಸೊಸೆ'],
+  // spouse's family
+  ['H.F','Maava','ಮಾವ, Maavanavaru'], ['H.M','Atthe','ಅತ್ತೆ, Atthamma'], ['W.F','Maava','ಮಾವ, Maavanavaru'], ['W.M','Atthe','ಅತ್ತೆ, Atthamma'],
+  ['H.eB','Bhava','ಭಾವ'], ['H.yB','Maiduna','ಮೈದುನ'], ['H.B','Bhava / Maiduna',''],
+  ['H.eZ','Atthige','ಅತ್ತಿಗೆ'], ['H.yZ','Naadini','ನಾದಿನಿ'], ['H.Z','Atthige / Naadini',''], ['H.B.W','Oragitti','ಓರಗಿತ್ತಿ, Co-sister'],
+  ['W.eB','Bhava','ಭಾವ'], ['W.yB','Maiduna','ಮೈದುನ'], ['W.B','Bhava / Maiduna',''],
+  ['W.eZ','Atthige','ಅತ್ತಿಗೆ'], ['W.yZ','Naadini','ನಾದಿನಿ'], ['W.Z','Atthige / Naadini',''], ['W.Z.H','Shadaka','ಷಡ್ಡಕ, Co-brother'],
+  ...['H','W'].flatMap(X => [[X + '.F.F','Ajja','ಅಜ್ಜ'], [X + '.F.M','Ajji','ಅಜ್ಜಿ'], [X + '.M.F','Ajja','ಅಜ್ಜ'], [X + '.M.M','Ajji','ಅಜ್ಜಿ']]),
+  // children's families
+  ['S.W','Sose','ಸೊಸೆ'], ['D.H','Aliya','ಅಳಿಯ'],
+  ['S.W.F','Beega','ಬೀಗ, Beegaru'], ['D.H.F','Beega','ಬೀಗ, Beegaru'], ['S.W.M','Beegithi','ಬೀಗಿತ್ತಿ'], ['D.H.M','Beegithi','ಬೀಗಿತ್ತಿ'],
+  ['S.S','Mommaga','ಮೊಮ್ಮಗ'], ['D.S','Mommaga','ಮೊಮ್ಮಗ'], ['S.D','Mommagalu','ಮೊಮ್ಮಗಳು'], ['D.D','Mommagalu','ಮೊಮ್ಮಗಳು'],
+  ...['S.S.S','S.D.S','D.S.S','D.D.S'].map(c => [c,'Marimommaga','ಮರಿಮೊಮ್ಮಗ']), ...['S.S.D','S.D.D','D.S.D','D.D.D'].map(c => [c,'Marimommagalu','ಮರಿಮೊಮ್ಮಗಳು']),
+];
+const KNR = new Map(), KNW = { F: 'Appa', M: 'Amma', H: 'Ganda', W: 'Hendathi', S: 'Maga', D: 'Magalu', B: 'Sodara', eB: 'Anna', yB: 'Thamma', Z: 'Sodari', eZ: 'Akka', yZ: 'Thangi' };
+const knParts = t => t.split(/\||\s\/\s/);
+function buildKn() {
+  for (const [k, t, syn] of KN_RULES) {
+    const e = { k, t, syn: syn ? syn.split(',').map(x => x.trim()).filter(Boolean) : [] }; KNR.set(k, e);
+    for (const p of knParts(t)) for (const w of [p, ...e.syn]) { const n = norm(w); if (n) DB.syn.insert(n + '|' + p, p); }
+  }
+}
+
 function norm(s) {
   s = (s || '').toLowerCase().replace(/[^a-z]/g, '').replace(/ph/g, 'f').replace(/w/g, 'v').replace(/(.)\1+/g, '$1');
   if (s.length > 4 && s.endsWith('ji')) s = s.slice(0, -2);
@@ -676,6 +738,7 @@ function addRule(k, t, syn, en, also) {
 }
 (function buildRules() {
   for (const r of RULES) addRule(...r);
+  buildKn();
   for (const [k, ...rest] of IN_LAW_TEMPLATES) for (const X of ['H', 'W']) {
     const en = rest[2].replace('Spouse', X === 'H' ? 'Husband' : 'Wife');
     addRule(k.replace('X', X), rest[0], rest[1], en);
@@ -716,8 +779,37 @@ function composeHi(words) {   // [{w,g}] → "Chacha ke Bete ki Patni"
   }
   return s;
 }
+/* Language and preferred words: per device. PREF maps "hi:Chacha" → "Kaka". */
+let LANG = localStorage.getItem('kutumb-lang') || 'hi', PREF = JSON.parse(localStorage.getItem('kutumb-pref') || '{}');
+const pref = (w, lang = LANG) => PREF[lang + ':' + w] || w;
+function setPref(lang, canon, word) {
+  if (!word || word === canon) delete PREF[lang + ':' + canon]; else PREF[lang + ':' + canon] = word;
+  localStorage.setItem('kutumb-pref', JSON.stringify(PREF));
+}
+function knPick(t, a, x) {        // "Anna|Thamma": elder or younger than a
+  if (!t.includes('|')) return t;
+  const [e, y] = t.split('|'), o = cmpAge(x, a);
+  return o > 0 ? e : o < 0 ? y : e + ' / ' + y;
+}
+function knLookup(a, toks) {
+  const g = gender(a) === 'M' ? 'm:' : 'f:', c = toks.join('.'), st = strip(toks).join('.');
+  return KNR.get(g + c) || KNR.get(c) || KNR.get(g + st) || KNR.get(st);
+}
+// Kannada possessive: Appa → Appana, Ajji → Ajjiya, Magalu → Magala ("Appana Akkana Maga").
+const knGen = w => w.split(' / ').map(p => { const ws = p.split(' '), l = ws.pop(); return [...ws, /lu$/.test(l) ? l.slice(0, -2) + 'la' : /a$/.test(l) ? l + 'na' : /[ie]$/.test(l) ? l + 'ya' : l + 'ina'].join(' '); }).join(' / ');
+function knDescribe(a, b, steps, toks) {
+  const e = knLookup(a, toks);
+  if (e) return { t: knPick(e.t, a, b), syn: e.syn, all: knParts(e.t), known: true };
+  let words = null;
+  for (let k = toks.length - 1; k >= 1 && !words; k--) {
+    const pe = knLookup(a, toks.slice(0, k));
+    if (pe) words = [pref(knPick(pe.t, a, steps[k - 1].to), 'kn'), ...toks.slice(k).map(t => KNW[t])];
+  }
+  words ||= toks.map(t => KNW[t]);
+  return { t: words.map((w, i) => i < words.length - 1 ? knGen(w) : w).join(' '), syn: [], all: [], known: false };
+}
 function describe(a, b, steps) {
-  if (a === b) return { term: 'Self (Swayam)', syn: [], en: 'Same person', code: '—', gen: 0 };
+  if (a === b) return { term: LANG === 'kn' ? 'Neevu (Self)' : 'Self (Swayam)', syn: [], en: 'Same person', code: '—', gen: 0 };
   if (!steps) return null;
   const toks = steps.map(s => s.t), code = toks.join('.');
   let ent = lookup(toks), term, syn = [], also = [];
@@ -725,23 +817,27 @@ function describe(a, b, steps) {
   else {
     for (let k = toks.length - 1; k >= 1 && !term; k--) {
       const pe = lookup(toks.slice(0, k));
-      if (pe) term = composeHi([{ w: pe.t, g: tokG(toks[k - 1]) }, ...toks.slice(k).map(t => ({ w: HI[t], g: tokG(t) }))]);
+      if (pe) term = composeHi([{ w: pref(pe.t, 'hi'), g: tokG(toks[k - 1]) }, ...toks.slice(k).map(t => ({ w: HI[t], g: tokG(t) }))]);
     }
     if (!term) term = composeHi(toks.map(t => ({ w: HI[t], g: tokG(t) })));
   }
   let en = toks.map(t => EN[t]).join('\'s '); en = en[0].toUpperCase() + en.slice(1);
-  const notes = [];
-  if (steps.length === 1 && steps[0].half) { term = (gender(b) === 'M' ? 'Sautela ' : 'Sauteli ') + term; en = 'Half-' + en.toLowerCase(); notes.push('shares only one parent'); }
+  const notes = [], hi = term, kn = knDescribe(a, b, steps, toks), half = steps.length === 1 && steps[0].half;
+  // Words shown: the chosen language, with the viewer's preferred synonym in front.
+  const lang = LANG === 'kn' ? 'kn' : 'hi', canon = lang === 'kn' ? kn.t : term, allSyn = lang === 'kn' ? kn.syn : syn;
+  const shown = pref(canon, lang);
+  term = shown; syn = shown === canon ? allSyn : [canon, ...allSyn.filter(x => x !== shown)];
+  if (half) { term = (lang === 'kn' ? 'Mala-' : gender(b) === 'M' ? 'Sautela ' : 'Sauteli ') + term; en = 'Half-' + en.toLowerCase(); notes.push('shares only one parent'); }
   const sp = steps.find(s => s.status && s.status !== 'married');
   if (sp) notes.push(sp.status === 'divorced' ? 'via a divorced marriage' : 'via a widowed marriage');
   const gen = toks.reduce((g, t) => g + (/^[FM]$/.test(t) ? 1 : /^[SD]$/.test(t) ? -1 : 0), 0);
   let hint = '';
   if (gen === 0 && toks.length > 1 && !toks.some(t => /[HW]/.test(t))) {
     const o = cmpAge(b, a);
-    if (o > 0) hint = 'Elder to you — call ' + (gender(b) === 'M' ? 'Bhaiya' : 'Didi');
+    if (o > 0) hint = 'Elder to you — call ' + (LANG === 'kn' ? (gender(b) === 'M' ? 'Anna' : 'Akka') : gender(b) === 'M' ? 'Bhaiya' : 'Didi');
     else if (o < 0) hint = 'Younger than you';
   }
-  return { term, syn, also, en, code, gen, hint, notes, known: !!ent };
+  return { term, canon, lang, hi, kn: kn.all.length ? kn.all : [kn.t], syn, also, en, code, gen, hint, notes, known: lang === 'kn' ? kn.known : !!ent };
 }
 function relate(a, b) { return describe(a, b, pathTo(bfsFrom(a), b)); }
 function relationsOf(a) {
@@ -761,7 +857,10 @@ function suggest(q, max = 12) {   // synonym index: prefix range scan (autocompl
 }
 function findByTerm(a, q) {
   const cs = conceptsFor(q); if (!cs.length) return { concepts: [], people: [] };
-  const people = relationsOf(a).filter(r => cs.includes(r.term.replace(/^Saut(ela|eli) /, '')) || cs.includes(r.term) || (r.also || []).some(x => cs.includes(x)));
+  // Match in the chosen language first; fall back to the other ("Kaka" is Chacha in Hindi but Chikkappa in Kannada).
+  const rs = relationsOf(a), inHi = r => cs.includes(r.hi) || (r.also || []).some(x => cs.includes(x)), inKn = r => r.kn.some(x => cs.includes(x));
+  const [first, second] = LANG === 'kn' ? [inKn, inHi] : [inHi, inKn];
+  let people = rs.filter(first); if (!people.length) people = rs.filter(second);
   return { concepts: cs, people };
 }
 
@@ -1473,12 +1572,21 @@ function renderPetDetail(box) {
   box.querySelectorAll('[data-un]').forEach(b => b.onclick = () => act(() => { const [t, a, c] = b.dataset.un.split('|'); unlink(t, a, c); }));
 }
 const speciesSelect = (id, v) => `<select id="${id}">${Object.entries(SPECIES).map(([k, e]) => `<option value="${k}"${k === v ? ' selected' : ''}>${e} ${k[0].toUpperCase() + k.slice(1)}</option>`).join('')}</select>`;
+// A synonym pill; tapping it makes that word the one shown for this relation (on this device).
+const ppill = (r, w) => r.canon && !/ \/ /.test(r.canon) ? `<span class="pill pp" data-l="${r.lang}" data-c="${esc(r.canon)}" data-w="${esc(w)}" title="Use “${esc(w)}” instead of “${esc(r.term)}”">${esc(w)}</span>` : `<span class="pill">${esc(w)}</span>`;
+const prefNote = r => r.canon && r.term.replace(/^(Sautel[ae]|Sauteli|Mala-) ?/, '') !== r.canon ? `<span class="muted" style="font-weight:400;font-size:12px"> (your word for ${esc(r.canon)} · <a href="#" class="pp" data-l="${r.lang}" data-c="${esc(r.canon)}" data-w="">reset</a>)</span>` : '';
+document.addEventListener('click', e => {
+  const p = e.target.closest('.pp'); if (!p) return; e.preventDefault();
+  setPref(p.dataset.l, p.dataset.c, p.dataset.w);
+  toast(p.dataset.w ? `Showing “${p.dataset.w}” for ${p.dataset.c}` : `Back to “${p.dataset.c}”`);
+  renderAll(); if ($('#askOut').innerHTML) $('#askGo').click();
+});
 function relCard(a, b) {
   const r = relate(a, b);
   if (!r) return `<div class="res">${esc(P(b).name)} is not connected to ${esc(P(a).name)} in this tree.</div>`;
   return `<div class="res"><div class="muted">${esc(P(b).name)} is ${esc(P(a).name)}'s</div>
-    <div class="big">${esc(r.term)}</div>
-    ${r.syn.length ? `<div>${r.syn.map(s => `<span class="pill">${esc(s)}</span>`).join('')}</div>` : ''}
+    <div class="big">${esc(r.term)}${prefNote(r)}</div>
+    ${r.syn.length ? `<div>${r.syn.map(w => ppill(r, w)).join('')}</div><div class="muted" style="font-size:11.5px">Tap a word to show it instead, everywhere.</div>` : ''}
     <div class="en mt">${esc(r.en)} · path <code>${esc(r.code)}</code></div>
     ${r.hint ? `<div class="en">${esc(r.hint)}</div>` : ''}${r.notes?.length ? `<div class="en">${esc(r.notes.join('; '))}</div>` : ''}</div>`;
 }
@@ -1502,16 +1610,25 @@ function renderTab() {
     const rs = relationsOf(ME).sort((x, y) => y.gen - x.gen || x.code.length - y.code.length);
     const unrelated = allIds().length - rs.length - 1;
     body.innerHTML = `<table class="rt"><tr><th>Person</th><th>Relation to ${esc(P(ME).name)}</th><th>Also called</th><th>English</th><th>Path</th></tr>
-      ${rs.map(r => `<tr><td>${esc(label(r.id))}</td><td class="t">${esc(r.term)}${r.hint ? `<div class="muted" style="font-weight:400">${esc(r.hint)}</div>` : ''}</td><td>${r.syn.slice(0, 6).map(s => `<span class="pill">${esc(s)}</span>`).join('')}</td><td>${esc(r.en)}${r.notes?.length ? ` <span class="muted">(${esc(r.notes.join('; '))})</span>` : ''}</td><td class="mono">${esc(r.code)}</td></tr>`).join('')}
+      ${rs.map(r => `<tr><td>${esc(label(r.id))}</td><td class="t">${esc(r.term)}${prefNote(r)}${r.hint ? `<div class="muted" style="font-weight:400">${esc(r.hint)}</div>` : ''}</td><td>${r.syn.slice(0, 6).map(w => ppill(r, w)).join('')}</td><td>${esc(r.en)}${r.notes?.length ? ` <span class="muted">(${esc(r.notes.join('; '))})</span>` : ''}</td><td class="mono">${esc(r.code)}</td></tr>`).join('')}
       </table>${unrelated > 0 ? `<div class="muted mt">${unrelated} people are not connected to ${esc(P(ME).name)}.</div>` : ''}`;
   } else if (TAB === 'dict') {
     const f = body.querySelector('#dictQ')?.value || '';
-    const n = norm(f), rows = [];
-    for (const [k, e] of DB.rules.entries()) if (!n || [e.t, ...e.syn, e.en, k].some(w => norm(w).includes(n))) rows.push(e);
+    const n = norm(f), rows = [], kn = LANG === 'kn';
+    const enOf = k => { const h = DB.rules.get(k.replace(/^[mf]:/, '')); if (h) return h.en; const e = k.replace(/^[mf]:/, '').split('.').map(t => EN[t]).join('\'s '); return e[0].toUpperCase() + e.slice(1); };
+    const src = kn ? KN_RULES.map(([k]) => KNR.get(k)) : [...DB.rules.entries()].map(([, e]) => e);
+    for (const e of src) {
+      const en = enOf(e.k) + (e.k.startsWith('m:') ? ' (you are male)' : e.k.startsWith('f:') ? ' (you are female)' : '');
+      if (!n || [e.t, ...e.syn, en, e.k].some(w => norm(w).includes(n))) rows.push({ ...e, en });
+    }
+    const lg = kn ? 'kn' : 'hi', shown = e => e.t.includes('|') ? e.t.replace('|', ' / ') + ' (by age)' : pref(e.t, lg);
+    const cell = e => { const r = { canon: e.t.includes('|') || / \/ /.test(e.t) ? null : e.t, lang: lg, term: shown(e) }; const words = r.canon && r.term !== r.canon ? [r.canon, ...e.syn.filter(x => x !== r.term)] : e.syn; return words.map(w => ppill(r, w)).join(''); };
     body.innerHTML = `<input id="dictQ" placeholder="Filter terms… (e.g. sasur, saddu, F.Z)" value="${esc(f)}" style="max-width:340px;margin-bottom:8px">
-      <table class="dt"><tr><th>Term</th><th>Synonyms</th><th>Meaning</th><th>Path code</th></tr>
-      ${rows.map(e => `<tr><td class="t">${esc(e.t)}</td><td>${e.syn.map(s => `<span class="pill">${esc(s)}</span>`).join('')}</td><td>${esc(e.en)}</td><td class="mono">${esc(e.k)}</td></tr>`).join('')}</table>
-      <div class="muted mt">${rows.length} rules · Path codes: F/M father/mother, S/D son/daughter, H/W husband/wife, B/Z brother/sister, e/y = elder/younger. Unknown longer paths are composed automatically (e.g. “Fufere Bhai ki Patni”).</div>`;
+      ${Object.keys(PREF).some(k => k.startsWith(lg + ':')) ? '<button class="sm" id="prefReset" style="margin-left:8px">Reset my preferred words</button>' : ''}
+      <table class="dt"><tr><th>Term</th><th>Synonyms <span class="muted" style="font-weight:400;text-transform:none">— tap one to use it instead</span></th><th>Meaning</th><th>Path code</th></tr>
+      ${rows.map(e => `<tr><td class="t">${esc(shown(e))}${!e.t.includes('|') && shown(e) !== e.t ? ` <span class="muted" style="font-weight:400">(${esc(e.t)})</span>` : ''}</td><td>${cell(e)}</td><td>${esc(e.en)}</td><td class="mono">${esc(e.k)}</td></tr>`).join('')}</table>
+      <div class="muted mt">${rows.length} ${kn ? 'Kannada' : 'Hindi'} rules ·${kn ? ' “Anna / Thamma (by age)” = elder or younger than you: father\'s brother\'s and mother\'s sister\'s children count as brothers and sisters. m:/f: = only when you are male/female.' : ''} Path codes: F/M father/mother, S/D son/daughter, H/W husband/wife, B/Z brother/sister, e/y = elder/younger. Unknown longer paths are composed automatically (e.g. “Fufere Bhai ki Patni”).</div>`;
+    body.querySelector('#prefReset')?.addEventListener('click', () => { for (const k of Object.keys(PREF)) if (k.startsWith(lg + ':')) delete PREF[k]; localStorage.setItem('kutumb-pref', JSON.stringify(PREF)); renderAll(); });
     const inp = body.querySelector('#dictQ'); inp.oninput = () => { renderTab(); const i = $('#dictQ'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); };
   } else {
     const trees = [DB.people, DB.names, DB.edges, DB.rules, DB.syn];
@@ -1597,6 +1714,8 @@ $('#lnGo').onclick = () => { let wed = null; act(() => {
 $('#askGo').onclick = () => { const a = $('#askA').value, b = $('#askB').value; if (a && b) $('#askOut').innerHTML = relCard(a, b) + (a !== b ? `<div class="muted mt">Reverse: ${esc(P(a).name)} is ${esc(P(b).name)}'s <b>${esc(relate(b, a)?.term || '—')}</b></div>` : ''); };
 $('#fdQ').oninput = doFind; $('#fdA').onchange = doFind;
 $('#viewAs').onchange = () => { ME = $('#viewAs').value; save(); if (!VISIBLE.has(ME)) ROOT = topAncestor(ME); renderTree(); renderTab(); };
+$('#lang').value = LANG;
+$('#lang').onchange = () => { LANG = $('#lang').value; localStorage.setItem('kutumb-lang', LANG); renderAll(); if ($('#askOut').innerHTML) $('#askGo').click(); };
 $('#treeRoot').onchange = () => { ROOT = $('#treeRoot').value; renderTree(); $('#treeWrap').scrollTo(0, 0); };
 $('#zIn').onclick = () => { ZOOM = Math.min(2, ZOOM * 1.2); renderTree(); };
 $('#zOut').onclick = () => { ZOOM = Math.max(.3, ZOOM / 1.2); renderTree(); };
