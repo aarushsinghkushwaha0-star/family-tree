@@ -237,3 +237,66 @@ grant execute on function restore_version(bigint) to authenticated;
 
 -- Starting point: today's tree becomes version 1.
 -- (run once by hand) select save_version('Starting point', 'Owner', 'initial');
+
+-- ===== Locked editing: sign in (Google), ask, owner approves =====
+-- Anyone can still VIEW. Only people in `editors` can change the tree or save versions.
+alter table edit_requests add column if not exists name text;
+alter table editors add column if not exists name text;
+
+drop policy if exists "anyone edits people" on people;
+drop policy if exists "anyone edits edges"  on edges;
+drop policy if exists "edit people" on people;
+drop policy if exists "edit edges"  on edges;
+create policy "edit people" on people for all to authenticated using (is_editor()) with check (is_editor());
+create policy "edit edges"  on edges  for all to authenticated using (is_editor()) with check (is_editor());
+revoke insert, update, delete on people, edges from anon;
+grant insert, update, delete on people, edges to authenticated;
+
+create or replace function request_edit_access(note text default null) returns text
+  language plpgsql security definer set search_path = public as $$
+declare e text := lower(auth.jwt() ->> 'email');
+        n text := left(coalesce(auth.jwt() -> 'user_metadata' ->> 'full_name', auth.jwt() -> 'user_metadata' ->> 'name'), 80);
+begin
+  if coalesce(e, '') = '' then raise exception 'Sign in first'; end if;
+  if exists (select 1 from editors where email = e) then return 'already_editor'; end if;
+  insert into edit_requests (email, name, note) values (e, n, left(nullif(trim(note), ''), 300))
+    on conflict (email) do update set name = excluded.name, note = excluded.note, created_at = now();
+  return 'requested';
+end $$;
+
+create or replace function approve_request(e text) returns void
+  language plpgsql security definer set search_path = public as $$
+begin
+  if not is_owner() then raise exception 'Only the owner can approve editors'; end if;
+  insert into editors (email, name) select lower(trim(e)), (select name from edit_requests where email = lower(trim(e)))
+    on conflict do nothing;
+  delete from edit_requests where email = lower(trim(e));
+end $$;
+
+-- Saving a version is part of editing, so it needs an approved editor too.
+create or replace function save_version(p_summary text, p_author text, p_session text) returns bigint
+  language plpgsql security definer set search_path = public as $$
+declare snap jsonb; last record; new_id bigint;
+begin
+  if not is_editor() then raise exception 'Only approved editors can change the tree'; end if;
+  insert into photos (hash, data) select md5(photo), photo from people where photo is not null on conflict do nothing;
+  snap := current_snapshot();
+  select id, session, updated_at, summary, data into last from versions order by id desc limit 1;
+  if last.id is not null and last.data = snap then return last.id; end if;           -- nothing changed
+  if last.id is not null and last.session = p_session and p_session is not null
+     and last.updated_at > now() - interval '5 minutes' then                         -- same person, still editing
+    update versions set data = snap, updated_at = now(),
+      people_count = jsonb_array_length(snap -> 'people'),
+      summary = left(case when coalesce(last.summary, '') like '%' || p_summary || '%' then last.summary
+                          else concat_ws('; ', nullif(last.summary, ''), p_summary) end, 400)
+    where id = last.id;
+    return last.id;
+  end if;
+  insert into versions (author, session, summary, people_count, data)
+  values (left(coalesce(nullif(trim(p_author), ''), 'Someone'), 60), p_session, left(p_summary, 400),
+          jsonb_array_length(snap -> 'people'), snap)
+  returning id into new_id;
+  return new_id;
+end $$;
+revoke execute on function save_version(text, text, text) from public, anon;
+grant execute on function save_version(text, text, text) to authenticated;

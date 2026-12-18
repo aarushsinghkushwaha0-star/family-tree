@@ -114,7 +114,13 @@ body.preview #treeWrap{outline:3px solid #f59e0b;outline-offset:-3px}
 .elist .note{display:block;color:var(--mute);font-size:12.5px}
 .tag{font-size:11px;background:var(--acc2);color:var(--acc);border-radius:99px;padding:1px 8px}
 body.shared .local-only{display:none!important}
-body.ro .ed,body.ro #addCard,body.ro #linkCard{display:none!important}
+body.ro .ed,body.ro #addCard,body.ro #linkCard,body.ro #petCard{display:none!important}
+#notice{display:none;position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:44;width:min(560px,calc(100vw - 24px));background:#fff;border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:12px;padding:12px 38px 12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.12);font-size:14px;line-height:1.45}
+#notice.on{display:block}#notice ol{margin:6px 0 8px;padding-left:20px}#notice .dclose{top:6px;right:6px}
+body.preview #notice{display:none}
+.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:10px;border:1px solid #dadce0;border-radius:10px;background:#fff;color:#1f1f1f;font-weight:600;font-size:15px}
+.gbtn svg{width:18px;height:18px}
+.linkbtn{background:none;border:none;color:var(--acc);padding:0;text-decoration:underline;font-size:13px}
 body:not(.ro) .ro-only{display:none!important}
 .hint{background:#fff7e6;border:1px solid #fde3b0;border-radius:10px;padding:8px 10px;margin-top:10px;font-size:13px}
 .hint button{margin-top:6px;margin-right:6px}
@@ -178,7 +184,7 @@ body:not(.ro) .ro-only{display:none!important}
   <span class="sp"></span>
   <div class="search"><input id="q" placeholder="Search people…" autocomplete="off"><div class="dd" id="qdd"></div></div>
   <span class="cloud" id="cloud"></span><span id="who"></span>
-  <div class="hbtns"><button id="btnHistory" class="shared-only">🕘 History</button><button id="btnAuth" class="shared-only sm">Owner sign in</button><button id="btnSample" class="local-only">Load sample family</button>
+  <div class="hbtns"><button id="btnHistory" class="shared-only">🕘 History</button><button id="btnEditors" class="owner-only">👥 Editors<span class="badge" id="reqBadge"></span></button><button id="btnAuth" class="shared-only sm">Sign in</button><button id="btnSample" class="local-only">Load sample family</button>
   <button id="btnExport">Export</button>
   <button id="btnImport" class="ed">Import</button>
   <button id="btnClear" class="danger local-only">Clear</button></div>
@@ -187,6 +193,7 @@ body:not(.ro) .ro-only{display:none!important}
 
 <div class="layout">
 <aside>
+  <div class="card shared-only" id="accessCard" style="display:none"></div>
   <div class="card" id="detail" style="display:none"></div>
 
   <div class="card" id="addCard">
@@ -286,11 +293,16 @@ body:not(.ro) .ro-only{display:none!important}
   <div class="mbtns"><button id="cropRot">⟳ Rotate</button><button id="cropCancel">Cancel</button><button class="pri" id="cropOk">Use photo</button></div>
 </div></div>
 <div class="modal" id="login"><div class="mbox">
-  <h3>Owner sign in</h3>
-  <div class="muted" style="margin-bottom:8px">Only needed by the family admin, to restore old versions. Anyone can edit without signing in.</div>
-  <input id="loginEmail" type="email" placeholder="you@example.com" autocomplete="email">
-  <div class="muted mt">We'll email you a sign-in link. No password needed.</div>
-  <div class="mbtns"><button id="loginCancel">Cancel</button><button class="pri" id="loginGo">Send link</button></div>
+  <h3>Sign in</h3>
+  <div class="muted" style="margin-bottom:12px">Anyone can look at the tree. To add or change people, sign in and ask for edit access — the family admin approves it.</div>
+  <button class="gbtn" id="loginGoogle"><svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.2C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z"/><path fill="#FBBC05" d="M10.6 28.5c-.5-1.4-.8-2.9-.8-4.5s.3-3.1.8-4.5l-7.9-6.2C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.5-4.9 2.3-8.2 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>Continue with Google</button>
+  <div class="mt" style="text-align:center"><button class="linkbtn" id="loginEmailShow">No Google account? Get an email link instead</button></div>
+  <div id="loginEmailBox" style="display:none">
+    <input id="loginEmail" class="mt" type="email" placeholder="you@example.com" autocomplete="email">
+    <div class="muted mt">We'll email you a sign-in link. No password needed.</div>
+    <div class="mbtns"><button class="pri" id="loginGo">Send link</button></div>
+  </div>
+  <div class="mbtns"><button id="loginCancel">Cancel</button></div>
 </div></div>
 <div class="modal" id="edModal"><div class="mbox wide">
   <button class="dclose" id="edClose" title="Close">×</button><h3>Editors</h3>
@@ -307,6 +319,7 @@ body:not(.ro) .ro-only{display:none!important}
   <div class="elist" id="hiList"></div>
 </div></div>
 <div id="pvBar"></div>
+<div id="notice"></div>
 <div class="modal" id="kidsModal"><div class="mbox">
   <h3 id="kidsTitle"></h3><div class="muted" id="kidsNote"></div>
   <div id="kidsList" class="mt"></div>
@@ -998,7 +1011,7 @@ function fit(t, px, w, wt = 400) {
 const textW = (t, px, wt = 400) => { _mc.font = `${wt} ${px}px ${fit.ff ||= getComputedStyle(document.body).fontFamily}`; return _mc.measureText(t).width; };
 let PENDING_PHOTO = null;
 function act(fn) {
-  if (!canEdit()) { toast('You are looking at an old version. Tap “Back to current” to edit.'); return; }
+  if (!canEdit()) { if (PREVIEW) toast('You are looking at an old version. Tap “Back to current” to edit.'); else { toast(USER ? 'Waiting for edit access from the family admin' : 'Sign in to ask for edit access'); showNotice(true); } return; }
   const before = SHARED ? snap() : null;
   try { fn(); } catch (e) { toast(e.message); console.error(e); if (SHARED) scheduleReload(); renderAll(); return; }
   if (SHARED) cloudPush(before, snap()); else save();
@@ -1013,7 +1026,7 @@ const SUPABASE_URL = 'https://iyizpsoiqbbmrrhpqrxr.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_RKSlCOpgpwjYG0dYmZb4Cg_cQzIlzSj';
 const SHARED = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
 let PREVIEW = null, SESSION = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)), sb = null, USER = null, IS_EDITOR = false, IS_OWNER = false, REQ_PENDING = false, reqPoll = null, LOADED = false, reloadT = null, pushing = Promise.resolve();
-const canEdit = () => !PREVIEW;   // shared tree: anyone may edit; old versions are read-only
+const canEdit = () => !PREVIEW && (!SHARED || IS_EDITOR);   // shared tree: approved editors only; old versions are read-only
 function setCloud(state, msg) { const c = $('#cloud'); c.className = 'cloud ' + state; c.textContent = msg; }
 // A change = diff of the tree before and after; only changed rows are sent.
 function snap() { const d = exportData(); return { people: new Map(d.people.map(p => [p.id, JSON.stringify(p)])), edges: new Map(d.edges.map(e => [e.slice(0, 3).join('|'), e])) }; }
@@ -1067,6 +1080,8 @@ function summarize(before, after, pUp, pDel, eUp, eDel) {
   return s || 'Edited';
 }
 function myName() {
+  const g = USER && (USER.user_metadata?.full_name || USER.user_metadata?.name);
+  if (g) return g.slice(0, 60);
   let n = localStorage.getItem('kutumb-name');
   if (n == null) { n = (prompt('Your name — shown next to your changes in the version history:') || '').trim().slice(0, 60); localStorage.setItem('kutumb-name', n); }
   return n || 'Someone';
@@ -1130,9 +1145,10 @@ async function setUser(u) {
   document.body.classList.toggle('ro', !canEdit());
   document.body.classList.toggle('owner', IS_OWNER);
   renderAccessCard(); if (IS_OWNER) refreshRequests();
-  $('#btnAuth').textContent = u ? 'Sign out' : 'Owner sign in';
+  $('#btnAuth').textContent = u ? 'Sign out' : 'Sign in';
   $('#btnAuth').classList.toggle('pri', !u);
-  $('#who').textContent = u ? u.email + (IS_OWNER ? ' · owner' : IS_EDITOR ? '' : ' · view only') : '';
+  $('#who').textContent = u ? u.email + (IS_OWNER ? ' · owner' : IS_EDITOR ? ' · editor' : ' · view only') : '';
+  showNotice();
   renderAll(); offerUpload();
 }
 // First editor, empty shared tree, and this browser has a tree from before → offer to upload it.
@@ -1151,6 +1167,7 @@ async function initShared() {
   sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   await reloadCloud();
   const { data: { session } } = await sb.auth.getSession();
+  LOADED_AUTH = true;
   await setUser(session?.user || null);
   sb.auth.onAuthStateChange((ev, session) => { if (ev !== 'INITIAL_SESSION') setTimeout(() => setUser(session?.user || null), 0); });
   sb.channel('tree')
@@ -1164,12 +1181,16 @@ async function initShared() {
 /* ---------- edit access: request, approve ---------- */
 function renderAccessCard() {
   const c = $('#accessCard'); if (!c) return;
+  c.style.display = IS_EDITOR ? 'none' : '';
+  if (IS_EDITOR) return;
   if (!USER) {
-    c.innerHTML = `<h3>Shared family tree</h3><div>You're viewing the family tree. To add or change people, sign in and ask for edit access.</div>
-      <button class="pri mt" id="acSignIn">Sign in</button>`;
+    c.innerHTML = `<h3>🔒 View only</h3><div>Anyone can look at the family tree. To add or change people, sign in with Google and ask for edit access. The family admin approves each request.</div>
+      <button class="pri mt" id="acSignIn">Sign in to request access</button>`;
     $('#acSignIn').onclick = () => $('#btnAuth').click();
   } else if (REQ_PENDING) {
-    c.innerHTML = `<h3>Request sent</h3><div>You asked for edit access as <b>${esc(USER.email)}</b>. The family admin will approve it; this page unlocks by itself.</div>`;
+    c.innerHTML = `<h3>Request sent</h3><div>You asked for edit access as <b>${esc(USER.email)}</b>. The family admin will approve it; this page unlocks by itself.</div>
+      <button class="sm mt" id="acReq2">Change my note</button>`;
+    $('#acReq2').onclick = () => { REQ_PENDING = false; renderAccessCard(); };
   } else {
     c.innerHTML = `<h3>Ask to edit</h3><div>Signed in as <b>${esc(USER.email)}</b>. You can view the tree; to make changes, ask the family admin.</div>
       <label>Who are you? (helps the admin recognise you)</label><input id="acNote" maxlength="300" placeholder="e.g. Rohit, Mahendra's son">
@@ -1178,12 +1199,12 @@ function renderAccessCard() {
       $('#acReq').disabled = true;
       const { data, error } = await sb.rpc('request_edit_access', { note: $('#acNote').value });
       if (error) { toast(error.message); $('#acReq').disabled = false; return; }
-      toast(data === 'already_editor' ? 'You can already edit' : 'Request sent'); setUser(USER);
+      toast(data === 'already_editor' ? 'You can already edit' : 'Request sent — the family admin will approve it'); setUser(USER);
     };
   }
 }
 async function refreshRequests() {
-  if (!$('#btnEditors')) return;   // editor approval is switched off: anyone can edit
+  if (!IS_OWNER) return;
   const [r, e] = await Promise.all([
     sb.from('edit_requests').select('*').order('created_at'),
     sb.from('editors').select('*').order('added_at'),
@@ -1191,10 +1212,10 @@ async function refreshRequests() {
   if (r.error || e.error) { toast((r.error || e.error).message); return; }
   $('#reqBadge').textContent = r.data.length || '';
   const when = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-  $('#edReqs').innerHTML = r.data.length ? r.data.map(x => `<div><span><b>${esc(x.email)}</b><span class="note">${esc(x.note || 'No note')} · ${when(x.created_at)}</span></span>
+  $('#edReqs').innerHTML = r.data.length ? r.data.map(x => `<div><span><b>${esc(x.name || x.email)}</b><span class="note">${x.name ? esc(x.email) + ' · ' : ''}${esc(x.note || 'No note')} · ${when(x.created_at)}</span></span>
       <button class="pri sm" data-ap="${esc(x.email)}">Approve</button><button class="sm danger" data-rj="${esc(x.email)}">Reject</button></div>`).join('')
     : '<div class="muted">No pending requests.</div>';
-  $('#edList').innerHTML = e.data.map(x => `<div><span>${esc(x.email)}${x.role === 'owner' ? ' <span class="tag">owner</span>' : ''}</span>
+  $('#edList').innerHTML = e.data.map(x => `<div><span>${x.name ? esc(x.name) + ' <span class="note">' + esc(x.email) + '</span>' : esc(x.email)}${x.role === 'owner' ? ' <span class="tag">owner</span>' : ''}</span>
       ${x.role === 'owner' ? '' : `<button class="sm danger" data-rm="${esc(x.email)}">Remove</button>`}</div>`).join('');
   const call = async (fn, email, msg) => { const { error } = await sb.rpc(fn, { e: email }); if (error) toast(error.message); else { toast(msg); refreshRequests(); } };
   $$('#edReqs [data-ap]').forEach(b => b.onclick = () => call('approve_request', b.dataset.ap, 'Approved: ' + b.dataset.ap + ' can now edit'));
@@ -1771,11 +1792,32 @@ $$('#mnav button').forEach(b => b.onclick = () => setView(b.dataset.v));
 })();
 setView(['tools', 'list'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'tree');
 
-$('#btnAuth').onclick = async () => { if (USER) { await sb.auth.signOut(); return; } $('#login').classList.add('on'); $('#loginEmail').focus(); };
+$('#btnAuth').onclick = async () => { if (USER) { await sb.auth.signOut(); return; } $('#login').classList.add('on'); };
+$('#loginGoogle').onclick = async () => {
+  const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
+  if (error) toast(/not enabled|provider/i.test(error.message) ? 'Google sign-in is not switched on yet — use the email link for now' : error.message);
+};
+$('#loginEmailShow').onclick = () => { $('#loginEmailBox').style.display = ''; $('#loginEmailShow').parentElement.style.display = 'none'; $('#loginEmail').focus(); };
+// The notice: how editing works now. Shown to everyone who can't edit, until they close it.
+function showNotice(force) {
+  const n = $('#notice');
+  if (!SHARED || IS_EDITOR || !LOADED_AUTH || (!force && localStorage.getItem('kutumb-notice-lock') === (USER ? 'in' : 'out'))) { n.classList.remove('on'); return; }
+  n.innerHTML = `<button class="dclose" id="ntClose" title="Close">×</button>
+    <b>🔒 The family tree is now protected</b>
+    <div>Everyone can still <b>view</b> it. To <b>add or change</b> people:</div>
+    <ol><li>${USER ? '✓ Signed in as <b>' + esc(USER.email) + '</b>' : '<b>Sign in with Google</b>'}</li>
+    <li>${REQ_PENDING ? '✓ Request sent' : 'Tap <b>Request edit access</b> and say who you are'}</li>
+    <li>Wait for Aarush to approve — the page unlocks by itself</li></ol>
+    ${!USER ? '<button class="pri sm" id="ntSign">Sign in with Google</button>' : !REQ_PENDING ? '<button class="pri sm" id="ntReq">Request edit access</button>' : ''}`;
+  n.classList.add('on');
+  $('#ntClose').onclick = () => { localStorage.setItem('kutumb-notice-lock', USER ? 'in' : 'out'); n.classList.remove('on'); };
+  if ($('#ntSign')) $('#ntSign').onclick = () => { n.classList.remove('on'); $('#loginGoogle').click(); };
+  if ($('#ntReq')) $('#ntReq').onclick = () => { n.classList.remove('on'); setView('tools'); $('#accessCard').scrollIntoView({ block: 'start' }); $('#acNote')?.focus(); };
+}
 $('#btnHistory').onclick = openHistory;
 $('#hiClose').onclick = () => $('#hiModal').classList.remove('on');
 $('#hiModal').onclick = e => { if (e.target.id === 'hiModal') $('#hiModal').classList.remove('on'); };
-if ($('#btnEditors')) $('#btnEditors').onclick = () => { $('#edModal').classList.add('on'); refreshRequests(); };
+$('#btnEditors').onclick = () => { $('#edModal').classList.add('on'); refreshRequests(); };
 $('#edClose').onclick = () => $('#edModal').classList.remove('on');
 $('#edModal').onclick = e => { if (e.target.id === 'edModal') $('#edModal').classList.remove('on'); };
 $('#edAdd').onclick = async () => {
@@ -1784,6 +1826,7 @@ $('#edAdd').onclick = async () => {
   if (error) toast(error.message); else { toast(email + ' can now edit'); $('#edEmail').value = ''; refreshRequests(); }
 };
 $('#loginCancel').onclick = () => $('#login').classList.remove('on');
+let LOADED_AUTH = false;
 $('#login').onclick = e => { if (e.target.id === 'login') $('#login').classList.remove('on'); };
 $('#loginGo').onclick = async () => {
   const email = $('#loginEmail').value.trim(); if (!email) return;
