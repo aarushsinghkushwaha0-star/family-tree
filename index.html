@@ -7,8 +7,9 @@
 <style>
 :root{--bg:#f5f6f8;--panel:#fff;--ink:#1c2230;--mute:#6b7385;--line:#e4e7ed;--acc:#4f46e5;--acc2:#eef0ff;--m:#2563eb;--f:#db2777;--ok:#059669;--bad:#dc2626}
 *{box-sizing:border-box}
-body{margin:0;font:14px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
-header{display:flex;align-items:center;gap:14px;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line);height:56px}
+body{margin:0;display:flex;flex-direction:column;height:100vh;height:100dvh;font:14px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+header{display:flex;align-items:center;gap:14px;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line);min-height:56px;flex:none}
+.hbtns{display:flex;gap:8px}
 header h1{font-size:18px;margin:0;letter-spacing:-.01em}
 header .sub{color:var(--mute);font-size:12px}
 header .sp{flex:1}
@@ -21,7 +22,7 @@ button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
 button.pri:hover{background:#4338ca}
 button.danger{color:var(--bad)}
 button.sm{padding:3px 8px;font-size:12px}
-.layout{display:grid;grid-template-columns:350px 1fr;height:calc(100vh - 56px)}
+.layout{display:grid;grid-template-columns:350px 1fr;flex:1;min-height:0}
 aside{overflow:auto;padding:14px;border-right:1px solid var(--line);background:#fafbfc}
 .card{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px;background:#fff}
 .card h3{margin:0 0 8px;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);font-weight:600}
@@ -33,6 +34,8 @@ input:focus,select:focus{outline:2px solid var(--acc2);border-color:var(--acc)}
 main{display:grid;grid-template-rows:auto 1fr 280px;overflow:hidden;min-width:0}
 .toolbar{display:flex;gap:10px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
 .toolbar select{width:auto}
+.toolbar .muted{white-space:nowrap}
+@media (max-width:1450px){.toolbar .lg{display:none}}
 .toolbar .lg{display:flex;gap:12px;color:var(--mute);font-size:12px;margin-left:auto;align-items:center}
 .dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 #treeWrap{overflow:auto;background:radial-gradient(#e6e8ee 1px,transparent 1px) 0 0/18px 18px}
@@ -43,7 +46,16 @@ main{display:grid;grid-template-rows:auto 1fr 280px;overflow:hidden;min-width:0}
 .node.sel rect.bg{stroke:var(--acc);stroke-width:2}
 .node.me rect.bg{fill:#f5f4ff;stroke:var(--acc);stroke-width:2.5}
 .node text{font-size:12.5px;fill:var(--ink)}
+.node text.ini{font-size:14px;font-weight:700}
 .node text.s{font-size:11px;fill:var(--mute)}
+.gen{font-size:12px;fill:#b3b9c6;font-weight:700;letter-spacing:.05em}
+.jump{cursor:pointer}.jump rect{fill:#fff;stroke:#c0567f}.jump text{font-size:10.5px;fill:#c0567f;font-weight:600}.jump:hover rect{fill:#fdf2f6}
+.av-ph{display:inline-flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:50%;background:#eef0f5;color:#5b6475;font-weight:700;font-size:22px;overflow:hidden;flex:none;border:3px solid var(--line)}
+.av-ph img{width:100%;height:100%;object-fit:cover}
+.av-row{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+.av-row .btns{display:flex;flex-direction:column;gap:6px}
+.photo-pick{display:flex;gap:10px;align-items:center}
+.photo-pick .av-ph{width:44px;height:44px;font-size:16px;border-width:2px}
 .node text.r{font-size:11.5px;fill:var(--acc);font-weight:600}
 .empty{padding:60px;text-align:center;color:var(--mute)}
 .bottom{border-top:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
@@ -71,6 +83,47 @@ td.t{font-weight:600;color:var(--acc)}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
 .stat{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 .stat b{display:block;font-size:13px}.stat span{color:var(--mute);font-size:12px}
+#mnav{display:none}
+.dclose{float:right;border:none;background:none;font-size:20px;line-height:1;padding:0 4px;color:var(--mute)}
+@media (max-width:820px){
+  body{font-size:15px}
+  input,select{font-size:16px;padding:9px 10px}
+  button{padding:8px 12px}
+  header{flex-wrap:wrap;gap:8px;padding:8px 12px}
+  header .sub,header .sp{display:none}
+  .search{flex:1;width:auto;min-width:0}
+  .hbtns{width:100%;overflow-x:auto;scrollbar-width:none;gap:6px}
+  .hbtns button{white-space:nowrap;flex:none;font-size:13px;padding:6px 10px}
+  .layout{display:block;position:relative}
+  aside,main{position:absolute;inset:0}
+  aside{border-right:none;padding:12px 12px 84px}
+  main{grid-template-rows:auto 1fr}
+  .bottom{display:none}
+  .toolbar{padding:8px 10px;gap:6px;flex-wrap:wrap}
+  #treeCount{display:none}
+  .toolbar .lg{display:none}
+  .toolbar select{flex:1;min-width:0}
+  #treeWrap{padding-bottom:70px;touch-action:pan-x pan-y}
+  #mnav{display:flex;position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);z-index:40;padding-bottom:env(safe-area-inset-bottom)}
+  #mnav button{flex:1;border:none;border-radius:0;background:none;padding:8px 0 7px;font-size:12px;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:1px}
+  #mnav button b{font-size:19px;font-weight:400;line-height:1.2}
+  #mnav button.on{color:var(--acc);font-weight:600}
+  body.v-tree aside{inset:auto;width:0;height:0;padding:0;overflow:visible}
+  body.v-tree aside>.card:not(#detail){display:none}
+  body.v-tree #detail{position:fixed;left:0;right:0;bottom:58px;max-height:62dvh;overflow:auto;z-index:35;margin:0;border-radius:16px 16px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.14);padding:14px 16px}
+  body.v-tools main{display:none}
+  body.v-list aside{display:none}
+  body.v-list main{display:flex;flex-direction:column}
+  body.v-list .toolbar,body.v-list #treeWrap{display:none}
+  body.v-list .bottom{display:flex;flex:1;border-top:none;padding-bottom:62px}
+  .tabs{overflow-x:auto}
+  .tabbody{padding:8px 10px}
+  table.rt th:nth-child(3),table.rt td:nth-child(3),table.rt th:nth-child(5),table.rt td:nth-child(5),table.dt th:nth-child(4),table.dt td:nth-child(4){display:none}
+  th{top:-8px}
+  .stats{grid-template-columns:1fr 1fr}
+  .toast{bottom:80px;max-width:90vw}
+  .rel-list div{padding:6px 0}
+}
 </style>
 </head>
 <body>
@@ -78,24 +131,27 @@ td.t{font-weight:600;color:var(--acc)}
   <h1>🌳 Kutumb</h1><span class="sub">Family tree · Indian kinship (UP / Bihar)</span>
   <span class="sp"></span>
   <div class="search"><input id="q" placeholder="Search people…" autocomplete="off"><div class="dd" id="qdd"></div></div>
-  <button id="btnSample">Load sample family</button>
+  <div class="hbtns"><button id="btnSample">Load sample family</button>
   <button id="btnExport">Export</button>
   <button id="btnImport">Import</button>
-  <button id="btnClear" class="danger">Clear</button>
-  <input type="file" id="file" accept=".json" hidden>
+  <button id="btnClear" class="danger">Clear</button></div>
+  <input type="file" id="file" accept=".json" hidden><input type="file" id="dPhoto" accept="image/*" hidden>
 </header>
 
 <div class="layout">
 <aside>
   <div class="card" id="detail" style="display:none"></div>
 
-  <div class="card">
+  <div class="card" id="addCard">
     <h3>Add person</h3>
     <label>Name</label><input id="apName" placeholder="e.g. Ramesh Singh">
     <div class="row">
       <div><label>Gender</label><select id="apGender"><option value="M">Male</option><option value="F">Female</option></select></div>
       <div><label>Birth year</label><input id="apYear" type="number" placeholder="optional"></div>
     </div>
+    <label>Photo (optional)</label>
+    <div class="photo-pick"><span class="av-ph" id="apPrev">?</span><button id="apPhotoBtn" type="button">Choose photo</button><button id="apPhotoClr" type="button" class="sm" style="display:none">Remove</button></div>
+    <input type="file" id="apPhoto" accept="image/*" hidden>
     <div class="row">
       <div><label>is the</label><select id="apRel">
         <option value="">— no relation —</option><option>father</option><option>mother</option><option>son</option><option>daughter</option>
@@ -138,10 +194,10 @@ td.t{font-weight:600;color:var(--acc)}
 
 <main>
   <div class="toolbar">
-    <span class="muted">View as</span><select id="viewAs" class="people"></select>
+    <span class="muted">Tree of</span><select id="treeRoot"></select><span class="muted">View as</span><select id="viewAs" class="people"></select><span class="muted" id="treeCount"></span>
     <button class="sm" id="zIn">＋</button><button class="sm" id="zOut">－</button><button class="sm" id="zFit">Fit</button>
     <div class="lg"><span><i class="dot" style="background:var(--m)"></i>male</span><span><i class="dot" style="background:var(--f)"></i>female</span>
-      <span>── married</span><span>- - divorced</span><span>··· widowed</span></div>
+      <span style="color:#c0567f">── married</span><span style="color:#c0567f">- - divorced</span><span style="color:#c0567f">··· widowed</span></div>
   </div>
   <div id="treeWrap"></div>
   <div class="bottom">
@@ -154,6 +210,7 @@ td.t{font-weight:600;color:var(--acc)}
   </div>
 </main>
 </div>
+<nav id="mnav"><button data-v="tree" class="on"><b>🌳</b>Tree</button><button data-v="tools"><b>＋</b>Add &amp; ask</button><button data-v="list"><b>☰</b>Relations</button></nav>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -619,7 +676,26 @@ const STORE = 'kutumb-v1';
 let ME = null, SEL = null, ZOOM = null, TAB = 'rel';
 
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2400); }
-function save() { localStorage.setItem(STORE, JSON.stringify({ ...exportData(), me: ME })); }
+function save() {
+  try { localStorage.setItem(STORE, JSON.stringify({ ...exportData(), me: ME })); }
+  catch (e) { toast('Browser storage is full — remove some photos or Export a backup'); }
+}
+const initials = n => n.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+// Shrink any photo to a 160×160 centre-cropped JPEG (~8 KB) so hundreds fit in browser storage.
+function readPhoto(file) {
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const S = 160, c = document.createElement('canvas'); c.width = c.height = S;
+      const m = Math.min(img.naturalWidth, img.naturalHeight);
+      c.getContext('2d').drawImage(img, (img.naturalWidth - m) / 2, (img.naturalHeight - m) / 2, m, m, 0, 0, S, S);
+      URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', .82));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(Error('Could not read that image')); };
+    img.src = url;
+  });
+}
+let PENDING_PHOTO = null;
 function act(fn) { try { fn(); save(); renderAll(); } catch (e) { toast(e.message); console.error(e); } }
 const label = id => { const p = P(id); return p.name + (p.by ? ' (' + p.by + ')' : ''); };
 
@@ -648,111 +724,140 @@ function updateOtherParent() {
   if (['mother', 'daughter', 'wife', 'sister'].includes(rel)) $('#apGender').value = 'F';
 }
 
-/* ---------- tree layout ---------- */
-const CW = 158, CH = 56, GAP = 30, SGAP = 22, RH = 118, PAD = 40;
+/* ---------- tree layout: classic descendant chart ----------
+   Starts at one top ancestor; each person is drawn with their spouse(s) as a unit,
+   children hang from the couple they were born to, and each subtree is centred under its parents. */
+const CW = 184, CH = 60, GAP = 26, SGAP = 22, RH = 132, PAD = 44;
+let ROOT = null, VISIBLE = new Set();
+const maleFirst = (a, b) => (gender(a) === 'M' ? 0 : 1) - (gender(b) === 'M' ? 0 : 1);
+const byBirth = (a, b) => (P(a).by ?? 9999) - (P(b).by ?? 9999);
+function rootHead(id) { return [id, ...spousesOf(id).map(s => s.id).filter(s => !parentsOf(s).length)].sort(maleFirst)[0]; }
+function topAncestor(id) {
+  const seen = new Set([id]);
+  for (;;) {
+    const ps = parentsOf(id).filter(p => !seen.has(p)); if (!ps.length) return rootHead(id);
+    const up = ps.filter(p => parentsOf(p).length);
+    id = (up.length ? up : ps).sort(maleFirst)[0]; seen.add(id);
+  }
+}
+function rootChoices() {
+  const out = [], used = new Set();
+  for (const id of [...allIds()].sort(byBirth)) {
+    if (parentsOf(id).length || used.has(id)) continue;
+    const sp = spousesOf(id).map(s => s.id);
+    if (sp.some(s => parentsOf(s).length)) continue;          // married into a family shown elsewhere
+    const unit = [id, ...sp].sort(maleFirst);
+    unit.forEach(u => used.add(u)); xsibsOf(id).forEach(u => used.add(u));
+    out.push({ id: rootHead(id), label: unit.map(u => P(u).name).join(' & ') });
+  }
+  return out;
+}
 function computeLayout() {
-  const ids = allIds(); if (!ids.length) return null;
-  const seeds = [...ids].sort((a, b) => (P(a).by ?? 9999) - (P(b).by ?? 9999));
-  const gen = new Map(), comps = [];
-  for (const s of seeds) {
-    if (gen.has(s)) continue;
-    const c = []; gen.set(s, 0); const q = [s];
-    for (let i = 0; i < q.length; i++) {
-      const u = q[i], g = gen.get(u); c.push(u);
-      const push = (v, gv) => { if (!gen.has(v)) { gen.set(v, gv); q.push(v); } };
-      parentsOf(u).forEach(p => push(p, g - 1)); spousesOf(u).forEach(x => push(x.id, g));
-      siblingsOf(u).forEach(x => push(x, g)); childrenOf(u).forEach(x => push(x, g + 1));
+  if (!allIds().length) return null;
+  const choices = rootChoices();
+  if (!ROOT || !P(ROOT)) ROOT = ME && P(ME) ? topAncestor(ME) : (choices[0]?.id || allIds()[0]);
+  const placed = new Set();
+  function node(p, depth) {
+    placed.add(p);
+    const sp = spousesOf(p).filter(s => !placed.has(s.id)).sort((a, b) => byBirth(a.id, b.id));
+    sp.forEach(s => placed.add(s.id));
+    const ids = sp.map(s => s.id);
+    const members = !ids.length ? [p] : ids.length === 1 ? (gender(p) === 'M' ? [p, ids[0]] : [ids[0], p]) : [ids[0], p, ...ids.slice(1)];
+    const kids = childrenOf(p).filter(c => !placed.has(c)).sort(byBirth);
+    const n = { p, members, status: Object.fromEntries(sp.map(s => [s.id, s.status])), depth, groups: [] };
+    for (const m of members) {
+      const g = m === p ? kids.filter(c => !parentsOf(c).some(x => x !== p && members.includes(x))) : kids.filter(c => parentsOf(c).includes(m));
+      if (g.length) n.groups.push({ with: m === p ? null : m, ids: g });
     }
-    comps.push(c);
+    for (const g of n.groups) g.kids = g.ids.filter(c => !placed.has(c)).map(c => node(c, depth + 1));
+    n.groups = n.groups.filter(g => g.kids.length);
+    const all = n.groups.flatMap(g => g.kids);
+    n.uw = members.length * CW + (members.length - 1) * SGAP;
+    n.cw = all.reduce((s, k) => s + k.w, 0) + Math.max(0, all.length - 1) * GAP;
+    n.w = Math.max(n.uw, n.cw);
+    return n;
   }
-  const X = new Map(), Y = new Map(); let offset = PAD, maxRows = 0;
-  for (const c of comps) {
-    const minG = Math.min(...c.map(id => gen.get(id)));
-    const rows = []; for (const id of c) { const r = gen.get(id) - minG; (rows[r] ||= []).push(id); }
-    for (let r = 0; r < rows.length; r++) { rows[r] ||= []; rows[r].forEach((id, i) => X.set(id, i * (CW + GAP))); }
-    const rowOf = id => gen.get(id) - minG;
-    const blocks = rows.map(row => blocksOf(row));
-    const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
-    const down = id => { const ps = parentsOf(id).filter(p => rowOf(p) === rowOf(id) - 1); return ps.length ? mean(ps.map(p => X.get(p))) : null; };
-    const up = id => { const cs = childrenOf(id).filter(k => rowOf(k) === rowOf(id) + 1); return cs.length ? mean(cs.map(k => X.get(k))) : null; };
-    for (const pass of [down, up, down, up, down]) {
-      const order = pass === down ? [...rows.keys()] : [...rows.keys()].reverse();
-      for (const r of order) placeRow(blocks[r], pass);
-    }
-    let minX = Infinity, maxX = -Infinity; for (const id of c) { minX = Math.min(minX, X.get(id)); maxX = Math.max(maxX, X.get(id)); }
-    for (const id of c) { X.set(id, X.get(id) - minX + offset + CW / 2); Y.set(id, PAD + rowOf(id) * RH); }
-    offset += maxX - minX + CW + 80; maxRows = Math.max(maxRows, rows.length);
-  }
-  return { X, Y, W: offset - 80 + PAD, H: PAD * 2 + (maxRows - 1) * RH + CH, comps };
-
-  function blocksOf(row) {
-    const inRow = new Set(row), seen = new Set(), out = [];
-    for (const id of row) {
-      if (seen.has(id)) continue;
-      const b = [], st = [id]; seen.add(id);
-      while (st.length) { const u = st.pop(); b.push(u); for (const s of spousesOf(u)) if (inRow.has(s.id) && !seen.has(s.id)) { seen.add(s.id); st.push(s.id); } }
-      if (b.length === 2) b.sort((x, y) => (gender(x) === 'M' ? 0 : 1) - (gender(y) === 'M' ? 0 : 1));
-      else if (b.length > 2) { b.sort((x, y) => spousesOf(y).length - spousesOf(x).length); const [hub, ...rest] = b; b.splice(0, b.length, ...rest.filter((_, i) => i % 2), hub, ...rest.filter((_, i) => !(i % 2))); }
-      out.push(b);
-    }
-    return out;
-  }
-  function placeRow(blocks, keyFn) {
-    const items = blocks.map(b => {
-      const w = b.length * CW + (b.length - 1) * SGAP, ks = b.map(keyFn).filter(v => v != null);
-      const cur = (X.get(b[0]) + X.get(b[b.length - 1])) / 2;
-      return { b, w, key: ks.length ? ks.reduce((s, v) => s + v, 0) / ks.length : cur, cur };
-    });
-    items.sort((p, q) => p.key - q.key || p.cur - q.cur);
-    let cursor = -Infinity;
-    for (const it of items) {
-      const left = Math.max(it.key - it.w / 2, cursor);
-      it.b.forEach((id, i) => X.set(id, left + CW / 2 + i * (CW + SGAP)));
-      cursor = left + it.w + GAP;
-    }
-  }
+  const tops = [ROOT, ...xsibsOf(ROOT).filter(s => !parentsOf(s).length).sort(byBirth)];
+  const forest = []; for (const t of tops) if (!placed.has(t)) forest.push(node(t, 0));
+  const X = new Map(), Y = new Map(), nodes = [];
+  let maxD = 0;
+  (function placeAll() {
+    let left = PAD;
+    const place = (n, l) => {
+      nodes.push(n); maxD = Math.max(maxD, n.depth);
+      const cx = l + n.w / 2;
+      n.members.forEach((m, i) => { X.set(m, cx - n.uw / 2 + CW / 2 + i * (CW + SGAP)); Y.set(m, PAD + n.depth * RH); });
+      let cl = cx - n.cw / 2;
+      for (const g of n.groups) for (const k of g.kids) { place(k, cl); cl += k.w + GAP; }
+    };
+    for (const t of forest) { place(t, left); left += t.w + GAP * 2; }
+  })();
+  const W = forest.reduce((s, t) => s + t.w, 0) + GAP * 2 * (forest.length - 1) + PAD * 2;
+  return { X, Y, nodes, forest, choices, W, H: PAD * 2 + maxD * RH + CH };
 }
 
 function renderTree() {
   const wrap = $('#treeWrap'), L = computeLayout();
-  if (!L) { wrap.innerHTML = '<div class="empty">No one here yet.<br>Add a person on the left, or <b>Load sample family</b> to explore.</div>'; return; }
-  const { X, Y } = L, rel = new Map();
+  const sel = $('#treeRoot');
+  if (!L) { sel.innerHTML = ''; $('#treeCount').textContent = ''; wrap.innerHTML = '<div class="empty">No one here yet.<br>Add a person on the left, or <b>Load sample family</b> to explore.</div>'; return; }
+  const { X, Y, nodes, forest } = L;
+  VISIBLE = new Set(X.keys());
+  const opts = L.choices.some(c => c.id === ROOT) ? L.choices : [{ id: ROOT, label: P(ROOT).name }, ...L.choices];
+  sel.innerHTML = opts.map(c => `<option value="${c.id}">${esc(c.label)}</option>`).join(''); sel.value = ROOT;
+  $('#treeCount').textContent = `${VISIBLE.size} of ${allIds().length} people`;
+  const rel = new Map();
   if (ME && P(ME)) for (const r of relationsOf(ME)) rel.set(r.id, r.term);
-  let lines = '', nodes = '';
-  // spouse lines
-  const done = new Set();
-  for (const id of X.keys()) for (const s of spousesOf(id)) {
-    const k = [id, s.id].sort().join(); if (done.has(k)) continue; done.add(k);
-    const [a, b] = X.get(id) < X.get(s.id) ? [id, s.id] : [s.id, id];
-    const dash = s.status === 'divorced' ? 'stroke-dasharray="6 5"' : s.status === 'widowed' ? 'stroke-dasharray="2 4"' : '';
-    if (Y.get(a) === Y.get(b)) lines += `<path d="M${X.get(a) + CW / 2} ${Y.get(a) + CH / 2} H${X.get(b) - CW / 2}" stroke="#9aa3b5" stroke-width="2" fill="none" ${dash}/>`;
+  let lines = '', nodesSvg = '', bands = '';
+  const maxD = Math.max(...nodes.map(n => n.depth));
+  for (let d = 0; d <= maxD; d++) bands += `<text x="12" y="${PAD + d * RH + CH / 2 + 4}" class="gen">${['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'][d] || d + 1}</text>`;
+  const stroke = 'stroke="#a9b2c3" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"';
+  for (const n of nodes) {
+    const y = Y.get(n.p), cy = y + CH / 2, pi = n.members.indexOf(n.p);
+    // marriage lines
+    n.members.forEach((m, i) => {
+      if (m === n.p) return;
+      const st = n.status[m], dash = st === 'divorced' ? ' stroke-dasharray="7 6"' : st === 'widowed' ? ' stroke-dasharray="2 5"' : '';
+      if (Math.abs(i - pi) === 1) { const [a, b] = X.get(m) < X.get(n.p) ? [m, n.p] : [n.p, m]; lines += `<path d="M${X.get(a) + CW / 2} ${cy} H${X.get(b) - CW / 2}" stroke="#c0567f" stroke-width="2.2" fill="none"${dash}/>`; }
+      else { const x1 = X.get(n.p), x2 = X.get(m); lines += `<path d="M${x1} ${y} C${x1} ${y - 30} ${x2} ${y - 30} ${x2} ${y}" stroke="#c0567f" stroke-width="2" fill="none"${dash}/>`; }
+    });
+    // branches to children
+    for (const g of n.groups) {
+      const sx = g.with ? (X.get(n.p) + X.get(g.with)) / 2 : X.get(n.p), sy = g.with ? cy : y + CH;
+      const bus = y + CH + (RH - CH) / 2, kx = g.kids.map(k => X.get(k.p));
+      const lo = Math.min(...kx, sx), hi = Math.max(...kx, sx);
+      lines += `<path d="M${sx} ${sy} V${bus} M${lo} ${bus} H${hi} ${kx.map(x => `M${x} ${bus} V${y + RH}`).join(' ')}" ${stroke}/>`;
+    }
   }
-  // parent → children buses
-  const groups = new Map();
-  for (const id of X.keys()) { const ps = parentsOf(id); if (ps.length) { const k = ps.sort().join(); (groups.get(k) || groups.set(k, []).get(k)).push(id); } }
-  let gi = 0;
-  for (const [k, kids] of groups) {
-    const ps = k.split(','); gi++;
-    let sx, sy;
-    if (ps.length === 2 && Y.get(ps[0]) === Y.get(ps[1]) && Math.abs(X.get(ps[0]) - X.get(ps[1])) <= CW + SGAP + 1) { sx = (X.get(ps[0]) + X.get(ps[1])) / 2; sy = Y.get(ps[0]) + CH / 2; }
-    else { const p = ps.length === 2 ? ps.find(x => gender(x) === 'M') || ps[0] : ps[0]; sx = X.get(p); sy = Y.get(p) + CH; }
-    const top = Math.min(...kids.map(c => Y.get(c))), bus = top - (RH - CH) / 2 + ((gi % 3) - 1) * 6;
-    const xs = kids.map(c => X.get(c)).concat(sx);
-    lines += `<path d="M${sx} ${sy} V${bus} M${Math.min(...xs)} ${bus} H${Math.max(...xs)} ${kids.map(c => `M${X.get(c)} ${bus} V${Y.get(c)}`).join(' ')}" stroke="#b7bfcd" stroke-width="1.6" fill="none"/>`;
+  if (forest.length > 1) {   // siblings with no recorded parents: bracket above them
+    const xs = forest.map(t => X.get(t.p)), top = PAD - 22;
+    lines += `<path d="M${Math.min(...xs)} ${top} H${Math.max(...xs)} ${xs.map(x => `M${x} ${top} V${PAD}`).join(' ')}" ${stroke} stroke-dasharray="4 4"/>`;
   }
   for (const id of X.keys()) {
     const p = P(id), x = X.get(id) - CW / 2, y = Y.get(id), col = p.gender === 'M' ? 'var(--m)' : 'var(--f)';
     const sub = id === ME ? 'You (view-as)' : rel.get(id) || (ME ? 'not connected' : (p.by || ''));
-    const nm = p.name.length > 20 ? p.name.slice(0, 19) + '…' : p.name;
-    nodes += `<g class="node${id === SEL ? ' sel' : ''}${id === ME ? ' me' : ''}" data-id="${id}" transform="translate(${x},${y})">
+    const nm = p.name.length > 17 ? p.name.slice(0, 16) + '…' : p.name;
+    const inlaw = parentsOf(id).length && !parentsOf(id).some(q => VISIBLE.has(q));
+    nodesSvg += `<g class="node${id === SEL ? ' sel' : ''}${id === ME ? ' me' : ''}" data-id="${id}" transform="translate(${x},${y})">
       <title>${esc(label(id))}${rel.get(id) ? ' — ' + esc(rel.get(id)) : ''}</title>
-      <rect class="bg" width="${CW}" height="${CH}" rx="10"/><rect width="4" height="${CH - 16}" x="7" y="8" rx="2" fill="${col}"/>
-      <text x="18" y="23">${esc(nm)}${p.by ? `<tspan class="s" dx="5">${p.by}</tspan>` : ''}</text>
-      <text x="18" y="42" class="${ME && rel.get(id) ? 'r' : 's'}">${esc(String(sub).length > 23 ? String(sub).slice(0, 22) + '…' : sub)}</text></g>`;
+      <rect class="bg" width="${CW}" height="${CH}" rx="12"/>
+      ${p.photo ? `<image href="${p.photo}" x="9" y="9" width="42" height="42" clip-path="url(#avClip)" preserveAspectRatio="xMidYMid slice"/>`
+        : `<circle cx="30" cy="30" r="21" fill="${p.gender === 'M' ? '#e8efff' : '#fdebf3'}"/><text x="30" y="35" text-anchor="middle" class="ini" fill="${col}">${esc(initials(p.name))}</text>`}
+      <circle cx="30" cy="30" r="21.5" fill="none" stroke="${col}" stroke-width="2.5"/>
+      <text x="60" y="26">${esc(nm)}${p.by ? `<tspan class="s" dx="5">${p.by}</tspan>` : ''}</text>
+      <text x="60" y="45" class="${ME && rel.get(id) ? 'r' : 's'}">${esc(String(sub).length > 18 ? String(sub).slice(0, 17) + '…' : sub)}</text></g>`;
+    if (inlaw) nodesSvg += `<g class="jump" data-root="${topAncestor(id)}" transform="translate(${x + CW - 62},${y - 11})"><title>Show ${esc(p.name)}'s own family tree</title><rect width="58" height="20" rx="10"/><text x="29" y="14" text-anchor="middle">↑ family</text></g>`;
   }
   if (ZOOM == null) ZOOM = Math.max(.8, Math.min(1, (wrap.clientWidth - 10) / L.W));
-  wrap.innerHTML = `<svg width="${L.W * ZOOM}" height="${L.H * ZOOM}" viewBox="0 0 ${L.W} ${L.H}">${lines}${nodes}</svg>`;
+  wrap.dataset.w = L.W; wrap.dataset.h = L.H;
+  wrap.innerHTML = `<svg width="${L.W * ZOOM}" height="${L.H * ZOOM}" viewBox="0 0 ${L.W} ${L.H}"><defs><clipPath id="avClip"><circle cx="30" cy="30" r="21"/></clipPath></defs>${bands}${lines}${nodesSvg}</svg>`;
   wrap.querySelectorAll('.node').forEach(n => n.onclick = () => { SEL = n.dataset.id; renderDetail(); renderTree(); });
+  wrap.querySelectorAll('.jump').forEach(j => j.onclick = e => { e.stopPropagation(); showTreeOf(j.dataset.root); });
+  if (!renderTree.centered && ME && VISIBLE.has(ME)) { renderTree.centered = true; wrap.querySelector('.node.me')?.scrollIntoView({ block: 'center', inline: 'center' }); }
+}
+function showTreeOf(root, focus) {
+  ROOT = root; renderTree();
+  const el = document.querySelector(`.node[data-id="${focus || root}"]`);
+  el?.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
 }
 
 /* ---------- detail panel ---------- */
@@ -762,18 +867,25 @@ function renderDetail() {
   const p = P(SEL); box.style.display = '';
   const item = (id, type, extra = '') => `<div><span>${esc(label(id))}${extra}</span><button class="sm" data-un="${type}|${SEL}|${id}" title="Remove link">✕</button></div>`;
   const sib = siblingsOf(SEL);
-  box.innerHTML = `<h3>Selected person</h3>
+  box.innerHTML = `<button class="dclose" id="dClose" title="Close">×</button><h3>Selected person</h3>
+    <div class="av-row"><span class="av-ph" style="border-color:${p.gender === 'M' ? 'var(--m)' : 'var(--f)'}">${p.photo ? `<img src="${p.photo}" alt="">` : esc(initials(p.name))}</span>
+      <div class="btns"><button class="sm" id="dPhotoBtn">${p.photo ? 'Change photo' : 'Add photo'}</button>${p.photo ? '<button class="sm danger" id="dPhotoDel">Remove photo</button>' : ''}</div></div>
     <input id="dName" value="${esc(p.name)}">
     <div class="row mt"><select id="dGender"><option value="M">Male</option><option value="F">Female</option></select><input id="dYear" type="number" placeholder="Birth year" value="${p.by ?? ''}"></div>
     <div class="row mt"><button class="pri" id="dSave">Save</button><button id="dMe">View as</button><button class="danger" id="dDel">Delete</button></div>
+    <button class="mt" id="dAddRel" style="width:100%">＋ Add a relative of ${esc(p.name.split(' ')[0])}</button>
     <div class="rel-list mt">
       ${parentsOf(SEL).map(id => item(id, 'PAR', ' · parent')).join('')}
       ${spousesOf(SEL).map(s => `<div><span>${esc(label(s.id))} · spouse</span><span style="display:flex;gap:4px"><select class="sm" data-st="${s.id}" style="width:auto;padding:2px 4px;font-size:12px">${['married', 'divorced', 'widowed'].map(o => `<option${o === s.status ? ' selected' : ''}>${o}</option>`).join('')}</select><button class="sm" data-un="SPO|${SEL}|${s.id}">✕</button></span></div>`).join('')}
       ${sib.map(id => xsibsOf(SEL).includes(id) ? item(id, 'SIB', ' · sibling') : `<div><span>${esc(label(id))} · sibling${isHalf(SEL, id) ? ' (half)' : ''}</span></div>`).join('')}
       ${childrenOf(SEL).map(id => item(id, 'CHI', ' · child')).join('')}
     </div>
-    <div class="muted mt">Tip: use “Add person → is the … of” with this person selected below.</div>`;
+    `;
   $('#dGender').value = p.gender;
+  $('#dPhotoBtn').onclick = () => $('#dPhoto').click();
+  if ($('#dPhotoDel')) $('#dPhotoDel').onclick = () => act(() => { delete P(SEL).photo; });
+  $('#dClose').onclick = () => { SEL = null; renderDetail(); renderTree(); };
+  $('#dAddRel').onclick = () => { setView('tools'); $('#addCard').scrollIntoView({ block: 'start' }); $('#apName').focus(); };
   $('#dSave').onclick = () => act(() => updatePerson(SEL, { name: $('#dName').value, gender: $('#dGender').value, by: $('#dYear').value }));
   $('#dMe').onclick = () => { ME = SEL; save(); renderAll(); };
   $('#dDel').onclick = () => { if (confirm('Delete ' + p.name + ' and all their links?')) act(() => { deletePerson(SEL); if (ME === SEL) ME = allIds()[0] || null; SEL = null; }); };
@@ -811,7 +923,7 @@ function renderTab() {
     if (!ME || !P(ME)) { body.innerHTML = '<div class="muted">Choose “View as” to list everyone\'s relation to that person.</div>'; return; }
     const rs = relationsOf(ME).sort((x, y) => y.gen - x.gen || x.code.length - y.code.length);
     const unrelated = allIds().length - rs.length - 1;
-    body.innerHTML = `<table><tr><th>Person</th><th>Relation to ${esc(P(ME).name)}</th><th>Also called</th><th>English</th><th>Path</th></tr>
+    body.innerHTML = `<table class="rt"><tr><th>Person</th><th>Relation to ${esc(P(ME).name)}</th><th>Also called</th><th>English</th><th>Path</th></tr>
       ${rs.map(r => `<tr><td>${esc(label(r.id))}</td><td class="t">${esc(r.term)}${r.hint ? `<div class="muted" style="font-weight:400">${esc(r.hint)}</div>` : ''}</td><td>${r.syn.slice(0, 6).map(s => `<span class="pill">${esc(s)}</span>`).join('')}</td><td>${esc(r.en)}${r.notes?.length ? ` <span class="muted">(${esc(r.notes.join('; '))})</span>` : ''}</td><td class="mono">${esc(r.code)}</td></tr>`).join('')}
       </table>${unrelated > 0 ? `<div class="muted mt">${unrelated} people are not connected to ${esc(P(ME).name)}.</div>` : ''}`;
   } else if (TAB === 'dict') {
@@ -819,7 +931,7 @@ function renderTab() {
     const n = norm(f), rows = [];
     for (const [k, e] of DB.rules.entries()) if (!n || [e.t, ...e.syn, e.en, k].some(w => norm(w).includes(n))) rows.push(e);
     body.innerHTML = `<input id="dictQ" placeholder="Filter terms… (e.g. sasur, saddu, F.Z)" value="${esc(f)}" style="max-width:340px;margin-bottom:8px">
-      <table><tr><th>Term</th><th>Synonyms</th><th>Meaning</th><th>Path code</th></tr>
+      <table class="dt"><tr><th>Term</th><th>Synonyms</th><th>Meaning</th><th>Path code</th></tr>
       ${rows.map(e => `<tr><td class="t">${esc(e.t)}</td><td>${e.syn.map(s => `<span class="pill">${esc(s)}</span>`).join('')}</td><td>${esc(e.en)}</td><td class="mono">${esc(e.k)}</td></tr>`).join('')}</table>
       <div class="muted mt">${rows.length} rules · Path codes: F/M father/mother, S/D son/daughter, H/W husband/wife, B/Z brother/sister, e/y = elder/younger. Unknown longer paths are composed automatically (e.g. “Fufere Bhai ki Patni”).</div>`;
     const inp = body.querySelector('#dictQ'); inp.oninput = () => { renderTab(); const i = $('#dictQ'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); };
@@ -849,8 +961,14 @@ $('#apAdd').onclick = () => act(() => {
   if (rel) { if (!of) throw Error('Choose who this person is related to'); id = addRelative(of, rel, name, by, $('#apOther').value || null); }
   else id = addPerson(name, $('#apGender').value, by);
   if (!ME) ME = id;
-  $('#apName').value = ''; $('#apYear').value = ''; toast('Added ' + P(id).name);
+  if (PENDING_PHOTO) P(id).photo = PENDING_PHOTO;
+  $('#apName').value = ''; $('#apYear').value = ''; setPending(null); toast('Added ' + P(id).name);
 });
+function setPending(d) { PENDING_PHOTO = d; $('#apPrev').innerHTML = d ? `<img src="${d}" alt="">` : '?'; $('#apPhotoClr').style.display = d ? '' : 'none'; $('#apPhotoBtn').textContent = d ? 'Change' : 'Choose photo'; }
+$('#apPhotoBtn').onclick = () => $('#apPhoto').click();
+$('#apPhotoClr').onclick = () => setPending(null);
+$('#apPhoto').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) try { setPending(await readPhoto(f)); } catch (err) { toast(err.message); } };
+$('#dPhoto').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f || !SEL) return; try { const d = await readPhoto(f); act(() => { P(SEL).photo = d; }); } catch (err) { toast(err.message); } };
 $('#lnRel').onchange = () => $('#lnStatusWrap').style.display = $('#lnRel').value === 'spouse' ? '' : 'none';
 $('#lnGo').onclick = () => act(() => {
   const a = $('#lnA').value, b = $('#lnB').value, r = $('#lnRel').value;
@@ -861,25 +979,50 @@ $('#lnGo').onclick = () => act(() => {
 });
 $('#askGo').onclick = () => { const a = $('#askA').value, b = $('#askB').value; if (a && b) $('#askOut').innerHTML = relCard(a, b) + (a !== b ? `<div class="muted mt">Reverse: ${esc(P(a).name)} is ${esc(P(b).name)}'s <b>${esc(relate(b, a)?.term || '—')}</b></div>` : ''); };
 $('#fdQ').oninput = doFind; $('#fdA').onchange = doFind;
-$('#viewAs').onchange = () => { ME = $('#viewAs').value; save(); renderTree(); renderTab(); };
+$('#viewAs').onchange = () => { ME = $('#viewAs').value; save(); if (!VISIBLE.has(ME)) ROOT = topAncestor(ME); renderTree(); renderTab(); };
+$('#treeRoot').onchange = () => { ROOT = $('#treeRoot').value; renderTree(); $('#treeWrap').scrollTo(0, 0); };
 $('#zIn').onclick = () => { ZOOM = Math.min(2, ZOOM * 1.2); renderTree(); };
 $('#zOut').onclick = () => { ZOOM = Math.max(.3, ZOOM / 1.2); renderTree(); };
 $('#zFit').onclick = () => { ZOOM = null; renderTree(); };
 $$('.tabs button').forEach(b => b.onclick = () => { TAB = b.dataset.t; renderTab(); });
-$('#btnSample').onclick = () => { if (allIds().length && !confirm('Replace the current tree with the sample family?')) return; act(() => { ME = loadSample(); SEL = null; fillSelects.done = false; }); };
-$('#btnClear').onclick = () => { if (confirm('Delete everyone?')) act(() => { importData({ seq: 1, people: [], edges: [] }); ME = SEL = null; }); };
+$('#btnSample').onclick = () => { if (allIds().length && !confirm('Replace the current tree with the sample family?')) return; act(() => { ME = loadSample(); SEL = ROOT = null; fillSelects.done = false; }); };
+$('#btnClear').onclick = () => { if (confirm('Delete everyone?')) act(() => { importData({ seq: 1, people: [], edges: [] }); ME = SEL = ROOT = null; }); };
 $('#btnExport').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(exportData(), null, 1)], { type: 'application/json' })); a.download = 'family-tree.json'; a.click(); };
 $('#btnImport').onclick = () => $('#file').click();
-$('#file').onchange = async e => { const f = e.target.files[0]; if (!f) return; const d = JSON.parse(await f.text()); act(() => { importData(d); ME = SEL = null; }); e.target.value = ''; };
+$('#file').onchange = async e => { const f = e.target.files[0]; if (!f) return; const d = JSON.parse(await f.text()); act(() => { importData(d); ME = SEL = ROOT = null; }); e.target.value = ''; };
 $('#q').oninput = () => {
   const v = $('#q').value.trim().toLowerCase(), dd = $('#qdd');
   if (!v) { dd.style.display = 'none'; return; }
   const hits = []; for (const [, id] of DB.names.prefix(v)) { hits.push(id); if (hits.length > 10) break; }
   dd.innerHTML = hits.length ? hits.map(id => `<div data-id="${id}">${esc(label(id))}</div>`).join('') : '<div class="muted">No match (prefix search)</div>';
   dd.style.display = 'block';
-  dd.querySelectorAll('[data-id]').forEach(d => d.onclick = () => { SEL = d.dataset.id; dd.style.display = 'none'; $('#q').value = ''; renderDetail(); renderTree(); document.querySelector(`.node[data-id="${SEL}"]`)?.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' }); });
+  dd.querySelectorAll('[data-id]').forEach(d => d.onclick = () => { SEL = d.dataset.id; dd.style.display = 'none'; $('#q').value = ''; renderDetail(); if (!VISIBLE.has(SEL)) ROOT = topAncestor(SEL); showTreeOf(ROOT, SEL); });
 };
 document.addEventListener('click', e => { if (!e.target.closest('.search')) $('#qdd').style.display = 'none'; });
+
+/* ---------- mobile: views + pinch zoom ---------- */
+function setView(v) {
+  document.body.classList.remove('v-tree', 'v-tools', 'v-list'); document.body.classList.add('v-' + v);
+  $$('#mnav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  if (v === 'list') renderTab();
+}
+$$('#mnav button').forEach(b => b.onclick = () => setView(b.dataset.v));
+(() => {
+  const w = $('#treeWrap'); let d0 = 0, z0 = 1;
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  w.addEventListener('touchstart', e => { if (e.touches.length === 2) { d0 = dist(e.touches); z0 = ZOOM; } }, { passive: true });
+  w.addEventListener('touchmove', e => {
+    if (e.touches.length !== 2 || !d0) return;
+    e.preventDefault();
+    const svg = w.querySelector('svg'); if (!svg) return;
+    const r = w.getBoundingClientRect(), mx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left, my = (e.touches[0].clientY + e.touches[1].clientY) / 2 - r.top;
+    const nz = Math.max(.3, Math.min(2.5, z0 * dist(e.touches) / d0)), px = (w.scrollLeft + mx) / ZOOM, py = (w.scrollTop + my) / ZOOM;
+    ZOOM = nz; svg.setAttribute('width', w.dataset.w * nz); svg.setAttribute('height', w.dataset.h * nz);
+    w.scrollLeft = px * nz - mx; w.scrollTop = py * nz - my;
+  }, { passive: false });
+  w.addEventListener('touchend', e => { if (e.touches.length < 2) d0 = 0; });
+})();
+setView(['tools', 'list'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'tree');
 
 // boot
 (() => {
