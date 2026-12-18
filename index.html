@@ -43,7 +43,7 @@ main{display:grid;grid-template-rows:auto 1fr 280px;overflow:hidden;min-width:0}
 #treeWrap{overflow:auto;background:radial-gradient(#e6e8ee 1px,transparent 1px) 0 0/18px 18px}
 #treeWrap svg{display:block}
 .node{cursor:pointer}
-.pill.pp{cursor:pointer}.pill.pp:hover{background:var(--acc2);color:var(--acc)}
+.pill.pp{cursor:pointer}.pill.own{background:none;border:1px dashed var(--acc);color:var(--acc)}.pill.pp:hover{background:var(--acc2);color:var(--acc)}
 .petc{cursor:pointer}.petc rect{fill:#fff8ec;stroke:#e8c98f}.petc:hover rect,.petc.sel rect{stroke:var(--acc);stroke-width:1.5}
 .petc text{font-size:11px;fill:var(--ink)}.petc text.em{font-size:12px}
 .node rect.bg{fill:#fff;stroke:#d9dde5}
@@ -848,6 +848,7 @@ function relationsOf(a) {
 function conceptsFor(q) {        // synonym index: exact match
   const n = norm(q), s = new Set(); if (!n) return [];
   for (const [, t] of DB.syn.prefix(n + '|')) s.add(t);
+  for (const [k, w] of Object.entries(PREF)) if (norm(w) === n) s.add(k.slice(3));   // words people typed themselves
   return [...s];
 }
 function suggest(q, max = 12) {   // synonym index: prefix range scan (autocomplete)
@@ -1574,11 +1575,20 @@ function renderPetDetail(box) {
 const speciesSelect = (id, v) => `<select id="${id}">${Object.entries(SPECIES).map(([k, e]) => `<option value="${k}"${k === v ? ' selected' : ''}>${e} ${k[0].toUpperCase() + k.slice(1)}</option>`).join('')}</select>`;
 // A synonym pill; tapping it makes that word the one shown for this relation (on this device).
 const ppill = (r, w) => r.canon && !/ \/ /.test(r.canon) ? `<span class="pill pp" data-l="${r.lang}" data-c="${esc(r.canon)}" data-w="${esc(w)}" title="Use “${esc(w)}” instead of “${esc(r.term)}”">${esc(w)}</span>` : `<span class="pill">${esc(w)}</span>`;
+// "✎ Type my own": any word, not just one of the listed synonyms.
+const ownPill = r => r.canon && !/ \/ /.test(r.canon) ? `<span class="pill pp own" data-l="${r.lang}" data-c="${esc(r.canon)}" data-own="1" title="Type your own word for ${esc(r.canon)}">✎ Type my own</span>` : '';
 const prefNote = r => r.canon && r.term.replace(/^(Sautel[ae]|Sauteli|Mala-) ?/, '') !== r.canon ? `<span class="muted" style="font-weight:400;font-size:12px"> (your word for ${esc(r.canon)} · <a href="#" class="pp" data-l="${r.lang}" data-c="${esc(r.canon)}" data-w="">reset</a>)</span>` : '';
 document.addEventListener('click', e => {
   const p = e.target.closest('.pp'); if (!p) return; e.preventDefault();
-  setPref(p.dataset.l, p.dataset.c, p.dataset.w);
-  toast(p.dataset.w ? `Showing “${p.dataset.w}” for ${p.dataset.c}` : `Back to “${p.dataset.c}”`);
+  let w = p.dataset.w;
+  if (p.dataset.own) {
+    const cur = PREF[p.dataset.l + ':' + p.dataset.c] || '';
+    const typed = prompt(`What do you call your ${p.dataset.c}?\n(Leave empty to go back to “${p.dataset.c}”.)`, cur);
+    if (typed == null) return;
+    w = typed.replace(/\s+/g, ' ').trim().slice(0, 40);
+  }
+  setPref(p.dataset.l, p.dataset.c, w);
+  toast(w ? `Showing “${w}” for ${p.dataset.c}` : `Back to “${p.dataset.c}”`);
   renderAll(); if ($('#askOut').innerHTML) $('#askGo').click();
 });
 function relCard(a, b) {
@@ -1586,7 +1596,7 @@ function relCard(a, b) {
   if (!r) return `<div class="res">${esc(P(b).name)} is not connected to ${esc(P(a).name)} in this tree.</div>`;
   return `<div class="res"><div class="muted">${esc(P(b).name)} is ${esc(P(a).name)}'s</div>
     <div class="big">${esc(r.term)}${prefNote(r)}</div>
-    ${r.syn.length ? `<div>${r.syn.map(w => ppill(r, w)).join('')}</div><div class="muted" style="font-size:11.5px">Tap a word to show it instead, everywhere.</div>` : ''}
+    ${r.syn.length || ownPill(r) ? `<div>${r.syn.map(w => ppill(r, w)).join('')}${ownPill(r)}</div><div class="muted" style="font-size:11.5px">Tap a word, or type your own, to show it instead everywhere.</div>` : ''}
     <div class="en mt">${esc(r.en)} · path <code>${esc(r.code)}</code></div>
     ${r.hint ? `<div class="en">${esc(r.hint)}</div>` : ''}${r.notes?.length ? `<div class="en">${esc(r.notes.join('; '))}</div>` : ''}</div>`;
 }
@@ -1610,7 +1620,7 @@ function renderTab() {
     const rs = relationsOf(ME).sort((x, y) => y.gen - x.gen || x.code.length - y.code.length);
     const unrelated = allIds().length - rs.length - 1;
     body.innerHTML = `<table class="rt"><tr><th>Person</th><th>Relation to ${esc(P(ME).name)}</th><th>Also called</th><th>English</th><th>Path</th></tr>
-      ${rs.map(r => `<tr><td>${esc(label(r.id))}</td><td class="t">${esc(r.term)}${prefNote(r)}${r.hint ? `<div class="muted" style="font-weight:400">${esc(r.hint)}</div>` : ''}</td><td>${r.syn.slice(0, 6).map(w => ppill(r, w)).join('')}</td><td>${esc(r.en)}${r.notes?.length ? ` <span class="muted">(${esc(r.notes.join('; '))})</span>` : ''}</td><td class="mono">${esc(r.code)}</td></tr>`).join('')}
+      ${rs.map(r => `<tr><td>${esc(label(r.id))}</td><td class="t">${esc(r.term)}${prefNote(r)}${r.hint ? `<div class="muted" style="font-weight:400">${esc(r.hint)}</div>` : ''}</td><td>${r.syn.slice(0, 6).map(w => ppill(r, w)).join('')}${ownPill(r)}</td><td>${esc(r.en)}${r.notes?.length ? ` <span class="muted">(${esc(r.notes.join('; '))})</span>` : ''}</td><td class="mono">${esc(r.code)}</td></tr>`).join('')}
       </table>${unrelated > 0 ? `<div class="muted mt">${unrelated} people are not connected to ${esc(P(ME).name)}.</div>` : ''}`;
   } else if (TAB === 'dict') {
     const f = body.querySelector('#dictQ')?.value || '';
@@ -1622,7 +1632,7 @@ function renderTab() {
       if (!n || [e.t, ...e.syn, en, e.k].some(w => norm(w).includes(n))) rows.push({ ...e, en });
     }
     const lg = kn ? 'kn' : 'hi', shown = e => e.t.includes('|') ? e.t.replace('|', ' / ') + ' (by age)' : pref(e.t, lg);
-    const cell = e => { const r = { canon: e.t.includes('|') || / \/ /.test(e.t) ? null : e.t, lang: lg, term: shown(e) }; const words = r.canon && r.term !== r.canon ? [r.canon, ...e.syn.filter(x => x !== r.term)] : e.syn; return words.map(w => ppill(r, w)).join(''); };
+    const cell = e => { const r = { canon: e.t.includes('|') || / \/ /.test(e.t) ? null : e.t, lang: lg, term: shown(e) }; const words = r.canon && r.term !== r.canon ? [r.canon, ...e.syn.filter(x => x !== r.term)] : e.syn; return words.map(w => ppill(r, w)).join('') + ownPill(r); };
     body.innerHTML = `<input id="dictQ" placeholder="Filter terms… (e.g. sasur, saddu, F.Z)" value="${esc(f)}" style="max-width:340px;margin-bottom:8px">
       ${Object.keys(PREF).some(k => k.startsWith(lg + ':')) ? '<button class="sm" id="prefReset" style="margin-left:8px">Reset my preferred words</button>' : ''}
       <table class="dt"><tr><th>Term</th><th>Synonyms <span class="muted" style="font-weight:400;text-transform:none">— tap one to use it instead</span></th><th>Meaning</th><th>Path code</th></tr>
