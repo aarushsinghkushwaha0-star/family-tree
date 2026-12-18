@@ -1165,7 +1165,8 @@ function rootChoices() {
 function computeLayout() {
   if (!allIds().length) return null;
   const choices = rootChoices();
-  if (!ROOT || !P(ROOT)) ROOT = ME && P(ME) ? topAncestor(ME) : (choices[0]?.id || allIds()[0]);
+  if (ROOT !== '*' && (!ROOT || !P(ROOT))) ROOT = ME && P(ME) ? topAncestor(ME) : (choices[0]?.id || allIds()[0]);
+  if (ROOT === '*') return masterLayout(choices);
   const placed = new Set();
   function node(p, depth) {
     placed.add(p);
@@ -1206,18 +1207,123 @@ function computeLayout() {
   return { X, Y, nodes, forest, choices, W, H: PAD * 2 + maxD * RH + CH };
 }
 
+/* ---------- master tree: everyone in one chart ----------
+   1. Generations from the links: a child sits one row below its parents, spouses and siblings on the same row.
+   2. Each person and their spouse(s) on that row form a unit (a couple card pair).
+   3. Rows are first ordered family by family (depth-first from the oldest couples), then units are
+      repeatedly moved towards the average position of their parents (downward pass) and of their
+      children (upward pass), never overlapping, keeping each row's order. */
+function masterLayout(choices) {
+  const ids = allIds(), seeds = [...ids].sort(byBirth), gen = new Map(), comp = new Map();
+  let nc = 0;
+  for (const s0 of seeds) {                       // generation numbers, one connected family at a time
+    if (gen.has(s0)) continue;
+    const q = [s0]; gen.set(s0, 0); comp.set(s0, nc);
+    for (let i = 0; i < q.length; i++) {
+      const u = q[i], g = gen.get(u), step = (v, d) => { if (!gen.has(v)) { gen.set(v, g + d); comp.set(v, nc); q.push(v); } };
+      parentsOf(u).forEach(v => step(v, -1)); childrenOf(u).forEach(v => step(v, 1));
+      spousesOf(u).forEach(v => step(v.id, 0)); siblingsOf(u).forEach(v => step(v, 0));
+    }
+    const mn = Math.min(...q.map(v => gen.get(v))); q.forEach(v => gen.set(v, gen.get(v) - mn)); nc++;
+  }
+  const unitOf = new Map(), units = [];
+  for (const id of seeds) {                       // units: spouses on the same row
+    if (unitOf.has(id)) continue;
+    const mem = [id]; unitOf.set(id, null);
+    for (let i = 0; i < mem.length; i++) for (const sp of spousesOf(mem[i])) if (!unitOf.has(sp.id) && gen.get(sp.id) === gen.get(id)) { unitOf.set(sp.id, null); mem.push(sp.id); }
+    const ins = m => spousesOf(m).filter(x => mem.includes(x.id)).length;
+    const p = [...mem].sort((a, b) => ins(b) - ins(a) || maleFirst(a, b))[0], rest = mem.filter(m => m !== p).sort(byBirth);
+    const members = !rest.length ? [p] : rest.length === 1 ? (gender(p) === 'M' ? [p, rest[0]] : [rest[0], p]) : [rest[0], p, ...rest.slice(1)];
+    const u = { p, members, depth: gen.get(id), comp: comp.get(id), groups: [], x: 0, uw: members.length * CW + (members.length - 1) * SGAP,
+      status: Object.fromEntries(spousesOf(p).map(x => [x.id, x.status])) };
+    members.forEach(m => unitOf.set(m, u)); units.push(u);
+  }
+  const off = (u, m) => -u.uw / 2 + CW / 2 + u.members.indexOf(m) * (CW + SGAP);
+  const mx = m => unitOf.get(m).x + off(unitOf.get(m), m);
+  const extra = [];                               // links that do not fit the unit/child pattern
+  for (const c of [...ids].sort(byBirth)) {       // children hang from the unit of their parents
+    const ps = parentsOf(c); if (!ps.length) continue;
+    const u = unitOf.get(ps[0]), inU = ps.filter(q => unitOf.get(q) === u).sort(), key = inU.join();
+    let g = u.groups.find(x => x.key === key); if (!g) u.groups.push(g = { key, ps: inU, with: inU.find(q => q !== u.p) || null, kids: [] });
+    g.kids.push({ p: c });
+    ps.filter(q => unitOf.get(q) !== u).forEach(q => extra.push(['par', q, c]));
+  }
+  const layers = [], seen = new Set();
+  const visit = u => { if (seen.has(u)) return; seen.add(u); (layers[u.depth] ||= []).push(u); for (const g of u.groups) for (const k of g.kids) visit(unitOf.get(k.p)); };
+  units.filter(u => !u.members.some(m => parentsOf(m).length)).sort((a, b) => a.comp - b.comp || byBirth(a.p, b.p)).forEach(visit);
+  units.forEach(visit);
+  for (let d = 0; d < layers.length; d++) layers[d] ||= [];
+  const resolve = (layer, want) => {             // keep order, no overlap, stay as close as possible to the wanted centres
+    const blocks = [];
+    for (const u of layer) {
+      let b = { it: [[u, 0]], w: u.uw, s: want.get(u) - u.uw / 2, n: 1 }; b.l = b.s;
+      while (blocks.length && blocks.at(-1).l + blocks.at(-1).w + GAP > b.l) {
+        const a = blocks.pop(), sh = a.w + GAP;
+        for (const [v, o] of b.it) a.it.push([v, o + sh]);
+        a.s += b.s - b.n * sh; a.n += b.n; a.w = sh + b.w; a.l = a.s / a.n; b = a;
+      }
+      blocks.push(b);
+    }
+    for (const b of blocks) for (const [v, o] of b.it) v.x = b.l + o + v.uw / 2;
+  };
+  const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+  const fromParents = u => { const w = u.members.filter(m => parentsOf(m).length).map(m => mean(parentsOf(m).map(mx)) - off(u, m)); return w.length ? mean(w) : u.x; };
+  const fromKids = u => u.groups.length ? mean(u.groups.map(g => mean(g.kids.map(k => mx(k.p))) - mean(g.ps.map(q => off(u, q))))) : u.x;
+  const pass = (d, fn) => { const L = layers[d], w = new Map(L.map(u => [u, fn(u)])); L.sort((a, b) => w.get(a) - w.get(b)); resolve(L, w); };
+  layers.forEach(L => resolve(L, new Map(L.map(u => [u, 0]))));
+  for (let it = 0; it < 4; it++) {
+    for (let d = 1; d < layers.length; d++) pass(d, fromParents);
+    for (let d = layers.length - 2; d >= 0; d--) pass(d, fromKids);
+  }
+  for (let d = 1; d < layers.length; d++) pass(d, fromParents);
+  const minL = Math.min(...units.map(u => u.x - u.uw / 2)), shift = PAD - minL;
+  units.forEach(u => u.x += shift);
+  const X = new Map(), Y = new Map();
+  for (const u of units) for (const m of u.members) { X.set(m, mx(m)); Y.set(m, PAD + u.depth * RH); }
+  for (const L of layers) {                       // where each child line starts, and bus heights that do not collide
+    const gs = [];
+    for (const u of L) {
+      const y = PAD + u.depth * RH;
+      for (const g of u.groups) {
+        const [i, j] = g.ps.map(q => u.members.indexOf(q));
+        if (g.ps.length === 2 && Math.abs(i - j) === 1) { g.sx = (X.get(g.ps[0]) + X.get(g.ps[1])) / 2; g.sy = y + CH / 2; }
+        else { g.sx = X.get(g.ps[0]); g.sy = y + CH; }
+        const kx = g.kids.map(k => X.get(k.p)); g.lo = Math.min(g.sx, ...kx); g.hi = Math.max(g.sx, ...kx); g.y = y; gs.push(g);
+      }
+    }
+    const lv = [];
+    for (const g of gs.sort((a, b) => a.lo - b.lo)) {
+      let k = lv.findIndex(h => h < g.lo - 8); if (k < 0) { k = lv.length; lv.push(0); }
+      lv[k] = g.hi; g.bus = g.y + CH + 18 + (k % 4) * 10;
+    }
+  }
+  const sameUnit = (a, b) => unitOf.get(a) === unitOf.get(b);
+  for (const id of ids) {
+    for (const sp of spousesOf(id)) if (id < sp.id && !sameUnit(id, sp.id)) extra.push(['spo', id, sp.id, sp.status]);
+    for (const sb of xsibsOf(id)) if (id < sb && !parentsOf(id).length && !parentsOf(sb).length) extra.push(['sib', id, sb]);
+  }
+  let xl = '';
+  for (const [t, a, b, st] of extra) {
+    const ax = X.get(a), ay = Y.get(a), bx = X.get(b), by = Y.get(b);
+    if (t === 'par') xl += `<path d="M${ax} ${ay + CH} C${ax} ${ay + CH + 40} ${bx} ${by - 40} ${bx} ${by}" stroke="#a9b2c3" stroke-width="1.6" fill="none" stroke-dasharray="5 4"/>`;
+    else if (t === 'spo') xl += `<path d="M${ax} ${ay} C${ax} ${ay - 34} ${bx} ${by - 34} ${bx} ${by}" stroke="#c0567f" stroke-width="1.8" fill="none"${st === 'divorced' ? ' stroke-dasharray="7 6"' : st === 'widowed' ? ' stroke-dasharray="2 5"' : ''}/>`;
+    else xl += `<path d="M${ax} ${ay} C${ax} ${ay - 22} ${bx} ${by - 22} ${bx} ${by}" stroke="#a9b2c3" stroke-width="1.6" fill="none" stroke-dasharray="4 4"/>`;
+  }
+  const W = Math.max(...units.map(u => u.x + u.uw / 2)) + PAD;
+  return { X, Y, nodes: units, forest: [], choices, W, H: PAD * 2 + (layers.length - 1) * RH + CH, extra: xl, master: true };
+}
 function renderTree() {
   const wrap = $('#treeWrap'), L = computeLayout();
   const sel = $('#treeRoot');
   if (!L) { sel.innerHTML = ''; $('#treeCount').textContent = ''; wrap.innerHTML = `<div class="empty">${!SHARED ? 'No one here yet.<br>Add a person on the left, or <b>Load sample family</b> to explore.' : !LOADED ? 'Loading the shared family tree…' : canEdit() ? 'The shared tree is empty.<br>Add the first person on the left, or <b>Import</b> a tree you exported.' : 'The shared tree is empty.'}</div>`; return; }
   const { X, Y, nodes, forest } = L;
   VISIBLE = new Set(X.keys());
-  const opts = L.choices.some(c => c.id === ROOT) ? L.choices : [{ id: ROOT, label: P(ROOT).name }, ...L.choices];
+  const opts = [{ id: '*', label: '★ Everyone (master tree)' }, ...(ROOT === '*' || L.choices.some(c => c.id === ROOT) ? L.choices : [{ id: ROOT, label: P(ROOT).name }, ...L.choices])];
   sel.innerHTML = opts.map(c => `<option value="${c.id}">${esc(c.label)}</option>`).join(''); sel.value = ROOT;
   $('#treeCount').textContent = `${VISIBLE.size} of ${allIds().length} people`;
   const rel = new Map();
   if (ME && P(ME)) for (const r of relationsOf(ME)) rel.set(r.id, r.term);
-  let lines = '', nodesSvg = '', bands = '';
+  let lines = L.extra || '', nodesSvg = '', bands = '';
   const maxD = Math.max(...nodes.map(n => n.depth));
   for (let d = 0; d <= maxD; d++) bands += `<text x="12" y="${PAD + d * RH + CH / 2 + 4}" class="gen">${['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'][d] || d + 1}</text>`;
   const stroke = 'stroke="#a9b2c3" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"';
@@ -1232,10 +1338,10 @@ function renderTree() {
     });
     // branches to children
     for (const g of n.groups) {
-      const sx = g.with ? (X.get(n.p) + X.get(g.with)) / 2 : X.get(n.p), sy = g.with ? cy : y + CH;
-      const bus = y + CH + (RH - CH) / 2, kx = g.kids.map(k => X.get(k.p));
+      const sx = g.sx ?? (g.with ? (X.get(n.p) + X.get(g.with)) / 2 : X.get(n.p)), sy = g.sy ?? (g.with ? cy : y + CH);
+      const bus = g.bus ?? y + CH + (RH - CH) / 2, kx = g.kids.map(k => X.get(k.p));
       const lo = Math.min(...kx, sx), hi = Math.max(...kx, sx);
-      lines += `<path d="M${sx} ${sy} V${bus} M${lo} ${bus} H${hi} ${kx.map(x => `M${x} ${bus} V${y + RH}`).join(' ')}" ${stroke}/>`;
+      lines += `<path d="M${sx} ${sy} V${bus} M${lo} ${bus} H${hi} ${g.kids.map(k => `M${X.get(k.p)} ${bus} V${Y.get(k.p)}`).join(' ')}" ${stroke}/>`;
     }
   }
   if (forest.length > 1) {   // siblings with no recorded parents: bracket above them
