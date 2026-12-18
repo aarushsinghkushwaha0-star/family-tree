@@ -111,6 +111,10 @@ body.preview #treeWrap{outline:3px solid #f59e0b;outline-offset:-3px}
 body.shared .local-only{display:none!important}
 body.ro .ed,body.ro #addCard,body.ro #linkCard{display:none!important}
 body:not(.ro) .ro-only{display:none!important}
+.hint{background:#fff7e6;border:1px solid #fde3b0;border-radius:10px;padding:8px 10px;margin-top:10px;font-size:13px}
+.hint button{margin-top:6px;margin-right:6px}
+.chk{display:flex;gap:10px;align-items:center;padding:7px 0;color:var(--ink);font-size:14px;margin:0;border-bottom:1px solid var(--line)}
+.chk input{width:18px;height:18px;accent-color:var(--acc)}
 .ro-name{font-size:17px;font-weight:700;margin:2px 0 4px}
 .toast.on{opacity:1}
 .lvl{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
@@ -278,6 +282,11 @@ body:not(.ro) .ro-only{display:none!important}
   <div class="elist" id="hiList"></div>
 </div></div>
 <div id="pvBar"></div>
+<div class="modal" id="kidsModal"><div class="mbox">
+  <h3 id="kidsTitle"></h3><div class="muted" id="kidsNote"></div>
+  <div id="kidsList" class="mt"></div>
+  <div class="mbtns"><button id="kidsNo">No, another marriage</button><button class="pri" id="kidsYes">Yes, link</button></div>
+</div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -469,6 +478,12 @@ const RULES = [
   ['F.F.M','Pardadi','Par-dadi, Parbaaji','Paternal great-grandmother'],
   ['M.F.F','Parnana','Par-nana','Maternal great-grandfather'],
   ['M.F.M','Parnani','Par-nani','Maternal great-grandmother'],
+  ['F.M.F','Pardada (Dadi ke Pita)','Dadi ke Babuji, Par-nana','Father\'s mother\'s father',['Pardada']],
+  ['F.M.M','Pardadi (Dadi ki Mata)','Dadi ki Amma, Par-nani','Father\'s mother\'s mother',['Pardadi']],
+  ['M.M.F','Parnana (Nani ke Pita)','Nani ke Babuji','Mother\'s mother\'s father',['Parnana']],
+  ['M.M.M','Parnani (Nani ki Mata)','Nani ki Amma','Mother\'s mother\'s mother',['Parnani']],
+  ['F.F.W','Sauteli Dadi','Dada ki dusri patni, Step-grandmother','Grandfather\'s other wife (not your Dadi)'],
+  ['M.F.W','Sauteli Nani','Nana ki dusri patni, Step-grandmother','Maternal grandfather\'s other wife (not your Nani)'],
   ['F.F.eB','Bade Dada','Bade Baba, Badka Baba','Grandfather\'s elder brother',['Dada']],
   ['F.F.yB','Chhote Dada','Chhote Baba, Chhotka Baba','Grandfather\'s younger brother',['Dada']],
   ['F.F.B','Dada (Dada ke Bhai)','','Grandfather\'s brother',['Dada']],
@@ -555,6 +570,12 @@ const RULES = [
   ['D.D','Navasi','Natin, Natini, Nawasi, Dohti, Natiniya','Daughter\'s daughter'],
   ['S.S.S','Parpota','Prapautra','Great-grandson (son\'s line)'],
   ['S.S.D','Parpoti','Prapautri','Great-granddaughter (son\'s line)'],
+  ['S.D.S','Parnati (Poti ka Beta)','Poti ka Beta','Son\'s daughter\'s son'],
+  ['S.D.D','Parnatin (Poti ki Beti)','Poti ki Beti','Son\'s daughter\'s daughter'],
+  ['D.S.S','Parnati (Navase ka Beta)','Parnavasa, Navase ka Beta','Daughter\'s son\'s son'],
+  ['D.S.D','Parnatin (Navase ki Beti)','Parnavasi, Navase ki Beti','Daughter\'s son\'s daughter'],
+  ['D.D.S','Parnati (Navasi ka Beta)','Navasi ka Beta','Daughter\'s daughter\'s son'],
+  ['D.D.D','Parnatin (Navasi ki Beti)','Navasi ki Beti','Daughter\'s daughter\'s daughter'],
   ['S.S.W','Pot-bahu','Potohu, Pota Bahu','Grandson\'s wife'],
   ['S.D.H','Poti Damad','Pot-jamai','Granddaughter\'s husband'],
   ['D.S.W','Nati Bahu','Navasa Bahu','Daughter\'s son\'s wife'],
@@ -1184,6 +1205,15 @@ function showTreeOf(root, focus) {
 }
 
 /* ---------- detail panel ---------- */
+// Only one parent on record: offer that parent's spouse(s), or a quick way to add the other parent.
+function parentHint(id) {
+  const ps = parentsOf(id); if (ps.length !== 1) return '';
+  const par = ps[0], role = gender(par) === 'M' ? 'mother' : 'father', first = esc(P(id).name.split(' ')[0]);
+  const cands = spousesOf(par).filter(s => s.id !== id && !isAncestor(id, s.id));
+  if (cands.length) return `<div class="hint ed">Only one parent recorded for ${first}. Is this ${role} missing?<br>
+      ${cands.map(s => `<button class="sm pri" data-par="${s.id}">${esc(P(s.id).name)} is ${first}'s ${role}</button>`).join('')}</div>`;
+  return `<div class="hint ed">Only one parent recorded for ${first}.<br><button class="sm" id="dAddPar" data-role="${role}">＋ Add ${first}'s ${role}</button></div>`;
+}
 function renderDetail() {
   const box = $('#detail');
   if (!SEL || !P(SEL)) { box.style.display = 'none'; return; }
@@ -1198,6 +1228,7 @@ function renderDetail() {
     <div class="row mt ed"><select id="dGender"><option value="M">Male</option><option value="F">Female</option></select><input id="dYear" type="number" placeholder="Birth year" value="${p.by ?? ''}"></div>
     <div class="row mt"><button class="pri ed" id="dSave">Save</button><button id="dMe">View as</button><button class="danger ed" id="dDel">Delete</button></div>
     <button class="mt ed" id="dAddRel" style="width:100%">＋ Add a relative of ${esc(p.name.split(' ')[0])}</button>
+    ${parentHint(SEL)}
     <div class="rel-list mt">
       ${parentsOf(SEL).map(id => item(id, 'PAR', ' · parent')).join('')}
       ${spousesOf(SEL).map(s => `<div><span>${esc(label(s.id))} · spouse</span><span style="display:flex;gap:4px"><select class="sm" data-st="${s.id}" ${canEdit() ? '' : 'disabled'} style="width:auto;padding:2px 4px;font-size:12px">${['married', 'divorced', 'widowed'].map(o => `<option${o === s.status ? ' selected' : ''}>${o}</option>`).join('')}</select><button class="sm ed" data-un="SPO|${SEL}|${s.id}">✕</button></span></div>`).join('')}
@@ -1206,6 +1237,8 @@ function renderDetail() {
     </div>
     `;
   $('#dGender').value = p.gender;
+  box.querySelectorAll('[data-par]').forEach(b => b.onclick = () => act(() => { linkParent(SEL, b.dataset.par); toast('Linked'); }));
+  if ($('#dAddPar')) $('#dAddPar').onclick = () => { $('#apRel').value = $('#dAddPar').dataset.role; $('#apOf').value = SEL; updateOtherParent(); setView('tools'); $('#addCard').scrollIntoView({ block: 'start' }); $('#apName').focus(); };
   $('#dPhotoBtn').onclick = () => $('#dPhoto').click();
   if ($('#dPhotoDel')) $('#dPhotoDel').onclick = () => act(() => { delete P(SEL).photo; });
   $('#dClose').onclick = () => { SEL = null; renderDetail(); renderTree(); };
@@ -1279,7 +1312,25 @@ function renderAll() {
 
 /* ---------- wiring ---------- */
 $('#apRel').onchange = updateOtherParent; $('#apOf').onchange = updateOtherParent;
-$('#apAdd').onclick = () => act(() => {
+// After a marriage is recorded, children who have only one parent on record probably belong to the new spouse too: ask.
+function askKids(a, b) {
+  for (const [parent, spouse] of [[a, b], [b, a]]) {
+    const kids = childrenOf(parent).filter(c => c !== spouse && parentsOf(c).length === 1 && !isAncestor(c, spouse));
+    if (!kids.length) continue;
+    const role = gender(spouse) === 'F' ? 'mother' : 'father';
+    $('#kidsTitle').textContent = `Is ${P(spouse).name} their ${role}?`;
+    $('#kidsNote').textContent = `${P(parent).name} has ${kids.length === 1 ? 'a child' : kids.length + ' children'} with no ${role} recorded. Tick the ones who are also ${P(spouse).name}'s children.`;
+    $('#kidsList').innerHTML = kids.map(c => `<label class="chk"><input type="checkbox" value="${c}" checked>${esc(label(c))}</label>`).join('');
+    $('#kidsModal').classList.add('on');
+    $('#kidsYes').onclick = () => {
+      const ids = $$('#kidsList input:checked').map(i => i.value); $('#kidsModal').classList.remove('on');
+      if (ids.length) { act(() => ids.forEach(c => linkParent(c, spouse))); toast(`Linked ${P(spouse).name} as ${role}`); }
+    };
+    $('#kidsNo').onclick = () => $('#kidsModal').classList.remove('on');
+    return;
+  }
+}
+$('#apAdd').onclick = () => { let added = null; act(() => {
   const rel = $('#apRel').value, of = $('#apOf').value, name = $('#apName').value, by = $('#apYear').value;
   let id;
   if (rel) { if (!of) throw Error('Choose who this person is related to'); id = addRelative(of, rel, name, by, $('#apOther').value || null); }
@@ -1287,20 +1338,22 @@ $('#apAdd').onclick = () => act(() => {
   if (!ME) ME = id;
   if (PENDING_PHOTO) P(id).photo = PENDING_PHOTO;
   $('#apName').value = ''; $('#apYear').value = ''; setPending(null); toast('Added ' + P(id).name);
-});
+  if (rel === 'husband' || rel === 'wife') added = [of, id];
+}); if (added) askKids(...added); };
 function setPending(d) { PENDING_PHOTO = d; $('#apPrev').innerHTML = d ? `<img src="${d}" alt="">` : '?'; $('#apPhotoClr').style.display = d ? '' : 'none'; $('#apPhotoBtn').textContent = d ? 'Change' : 'Choose photo'; }
 $('#apPhotoBtn').onclick = () => $('#apPhoto').click();
 $('#apPhotoClr').onclick = () => setPending(null);
 $('#apPhoto').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) try { const d = await readPhoto(f); if (d) setPending(d); } catch (err) { toast(err.message); } };
 $('#dPhoto').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f || !SEL) return; try { const d = await readPhoto(f); if (d) act(() => { P(SEL).photo = d; }); } catch (err) { toast(err.message); } };
 $('#lnRel').onchange = () => $('#lnStatusWrap').style.display = $('#lnRel').value === 'spouse' ? '' : 'none';
-$('#lnGo').onclick = () => act(() => {
+$('#lnGo').onclick = () => { let wed = null; act(() => {
   const a = $('#lnA').value, b = $('#lnB').value, r = $('#lnRel').value;
+  if (r === 'spouse') wed = [a, b];
   if (!a || !b) throw Error('Pick two people');
   if (r === 'parent') linkParent(b, a); else if (r === 'child') linkParent(a, b);
   else if (r === 'spouse') linkSpouse(a, b, $('#lnStatus').value); else linkSibling(a, b);
   toast('Linked');
-});
+}); if (wed && P(wed[0]) && P(wed[1])) askKids(...wed); };
 $('#askGo').onclick = () => { const a = $('#askA').value, b = $('#askB').value; if (a && b) $('#askOut').innerHTML = relCard(a, b) + (a !== b ? `<div class="muted mt">Reverse: ${esc(P(a).name)} is ${esc(P(b).name)}'s <b>${esc(relate(b, a)?.term || '—')}</b></div>` : ''); };
 $('#fdQ').oninput = doFind; $('#fdA').onchange = doFind;
 $('#viewAs').onchange = () => { ME = $('#viewAs').value; save(); if (!VISIBLE.has(ME)) ROOT = topAncestor(ME); renderTree(); renderTab(); };
