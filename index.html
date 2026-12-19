@@ -43,7 +43,14 @@ main{display:grid;grid-template-rows:auto 1fr 280px;overflow:hidden;min-width:0}
 #treeWrap{overflow:auto;background:radial-gradient(#e6e8ee 1px,transparent 1px) 0 0/18px 18px}
 #treeWrap svg{display:block}
 .node{cursor:pointer}
-.pill.pp{cursor:pointer}.pill.own{background:none;border:1px dashed var(--acc);color:var(--acc)}.pill.pp:hover{background:var(--acc2);color:var(--acc)}
+.pill.pp{cursor:pointer}.cdef{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:14px;background:#fbfbff}
+.cdef summary{cursor:pointer;font-weight:600;color:var(--acc)}
+.csteps,.cfill{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}
+.csteps select,.cfill select{width:auto;max-width:190px;padding:4px 6px;font-size:13px}
+.cyou{font-weight:600;background:var(--acc2);color:var(--acc);border-radius:6px;padding:3px 8px;font-size:13px}.carr{color:var(--mute)}
+.cprev{background:#fff;border:1px dashed var(--line);border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13.5px}
+.cword{max-width:460px}
+.pill.own{background:none;border:1px dashed var(--acc);color:var(--acc)}.pill.pp:hover{background:var(--acc2);color:var(--acc)}
 .petc{cursor:pointer}.petc rect{fill:#fff8ec;stroke:#e8c98f}.petc:hover rect,.petc.sel rect{stroke:var(--acc);stroke-width:1.5}
 .petc text{font-size:11px;fill:var(--ink)}.petc text.em{font-size:12px}
 .node rect.bg{fill:#fff;stroke:#d9dde5}
@@ -285,7 +292,7 @@ body:not(.ro) .ro-only{display:none!important}
 
 <main>
   <div class="toolbar">
-    <span class="muted">Tree of</span><select id="treeRoot"></select><span class="muted">View as</span><select id="viewAs" class="people"></select><select id="lang" title="Language for relation names" style="width:auto"><option value="hi">हिंदी Hindi names</option><option value="kn">ಕನ್ನಡ Kannada names</option></select><span class="muted" id="treeCount"></span>
+    <span class="muted">Tree of</span><select id="treeRoot"></select><span class="muted">View as</span><select id="viewAs" class="people"></select><select id="lang" title="Language for relation names" style="width:auto"><option value="hi">हिंदी Hindi names</option><option value="kn">ಕನ್ನಡ Kannada names</option><option value="en">English names</option></select><span class="muted" id="treeCount"></span>
     <button class="sm" id="zIn">＋</button><button class="sm" id="zOut">－</button><button class="sm" id="zFit">Fit</button>
     <div class="lg"><span><i class="dot" style="background:var(--m)"></i>male</span><span><i class="dot" style="background:var(--f)"></i>female</span>
       <span style="color:#c0567f">── married</span><span style="color:#c0567f">- - divorced</span><span style="color:#c0567f">··· widowed</span></div>
@@ -754,6 +761,43 @@ const KN_RULES = [
   ['S.S','Mommaga','ಮೊಮ್ಮಗ'], ['D.S','Mommaga','ಮೊಮ್ಮಗ'], ['S.D','Mommagalu','ಮೊಮ್ಮಗಳು'], ['D.D','Mommagalu','ಮೊಮ್ಮಗಳು'],
   ...['S.S.S','S.D.S','D.S.S','D.D.S'].map(c => [c,'Marimommaga','ಮರಿಮೊಮ್ಮಗ']), ...['S.S.D','S.D.D','D.S.D','D.D.D'].map(c => [c,'Marimommagalu','ಮರಿಮೊಮ್ಮಗಳು']),
 ];
+// English names (Indian English): first word shown, the rest are synonyms.
+const EN_RULES = [
+  ['F','Father','Dad, Papa, Daddy'], ['M','Mother','Mom, Mum, Mummy'], ['H','Husband',''], ['W','Wife',''], ['S','Son',''], ['D','Daughter',''],
+  ['B','Brother',''], ['eB','Elder brother','Big brother'], ['yB','Younger brother','Little brother'], ['Z','Sister',''], ['eZ','Elder sister','Big sister'], ['yZ','Younger sister','Little sister'],
+  ['F.F','Grandfather','Paternal grandfather, Grandpa'], ['F.M','Grandmother','Paternal grandmother, Grandma'], ['M.F','Grandfather','Maternal grandfather, Grandpa'], ['M.M','Grandmother','Maternal grandmother, Grandma'],
+  ...['F','M'].flatMap(a => ['F','M'].flatMap(b => [[a + '.' + b + '.F','Great-grandfather',''], [a + '.' + b + '.M','Great-grandmother','']])),
+  ['F.B','Uncle','Paternal uncle'], ['M.B','Uncle','Maternal uncle'], ['F.Z.H','Uncle','Aunt\'s husband'], ['M.Z.H','Uncle','Aunt\'s husband'],
+  ['F.Z','Aunt','Paternal aunt, Auntie'], ['M.Z','Aunt','Maternal aunt, Auntie'], ['F.B.W','Aunt','Uncle\'s wife, Auntie'], ['M.B.W','Aunt','Uncle\'s wife, Auntie'],
+  ...['F','M'].flatMap(a => [[a + '.F.B','Grand-uncle','Great-uncle'], [a + '.M.B','Grand-uncle','Great-uncle'], [a + '.F.Z','Grand-aunt','Great-aunt'], [a + '.M.Z','Grand-aunt','Great-aunt']]),
+  ...['F','M'].flatMap(a => ['B','Z'].flatMap(b => [[a + '.' + b + '.S','Cousin brother','Cousin'], [a + '.' + b + '.D','Cousin sister','Cousin']])),
+  ...['','H.','W.'].flatMap(x => ['B','Z'].flatMap(b => [[x + b + '.S','Nephew',''], [x + b + '.D','Niece','']])),
+  ['S.S','Grandson',''], ['D.S','Grandson',''], ['S.D','Granddaughter',''], ['D.D','Granddaughter',''],
+  ...['S','D'].flatMap(a => ['S','D'].flatMap(b => [[a + '.' + b + '.S','Great-grandson',''], [a + '.' + b + '.D','Great-granddaughter','']])),
+  ['H.F','Father-in-law',''], ['W.F','Father-in-law',''], ['H.M','Mother-in-law',''], ['W.M','Mother-in-law',''],
+  ['H.B','Brother-in-law',''], ['W.B','Brother-in-law',''], ['Z.H','Brother-in-law',''], ['H.Z','Sister-in-law',''], ['W.Z','Sister-in-law',''], ['B.W','Sister-in-law','Bhabhi'],
+  ['W.Z.H','Co-brother','Brother-in-law'], ['H.B.W','Co-sister','Sister-in-law'],
+  ['S.W','Daughter-in-law',''], ['D.H','Son-in-law',''],
+  ...['H','W'].flatMap(x => [[x + '.F.F','Grandfather-in-law',''], [x + '.M.F','Grandfather-in-law',''], [x + '.F.M','Grandmother-in-law',''], [x + '.M.M','Grandmother-in-law','']]),
+  ['F.W','Stepmother',''], ['M.H','Stepfather',''], ['H.S','Stepson',''], ['W.S','Stepson',''], ['H.D','Stepdaughter',''], ['W.D','Stepdaughter',''],
+];
+const ENR = new Map();
+function buildEn() {
+  for (const [k, t, syn] of EN_RULES) {
+    const e = { k, t, syn: syn ? syn.split(',').map(x => x.trim()).filter(Boolean) : [] }; ENR.set(k, e);
+    for (const w of [t, ...e.syn]) { const n = norm(w); if (n) DB.syn.insert(n + '|' + t, t); }
+  }
+}
+// Relation words people define themselves, per device: "hi:H.F.yB" → "Chhote Sasur".
+const CUSTOM = JSON.parse(localStorage.getItem('kutumb-custom') || '{}');
+function customGet(lang, toks) {
+  for (const k of [lang + ':' + toks.join('.'), lang + ':' + toks.map(t => t.replace(/^[ey]/, '')).join('.')]) if (CUSTOM[k]) return { t: CUSTOM[k], syn: [], also: [], custom: k };
+  return null;
+}
+function setCustom(key, word) {
+  if (word) CUSTOM[key] = word; else delete CUSTOM[key];
+  localStorage.setItem('kutumb-custom', JSON.stringify(CUSTOM));
+}
 const KNR = new Map(), KNW = { F: 'Appa', M: 'Amma', H: 'Ganda', W: 'Hendathi', S: 'Maga', D: 'Magalu', B: 'Sodara', eB: 'Anna', yB: 'Thamma', Z: 'Sodari', eZ: 'Akka', yZ: 'Thangi' };
 const knParts = t => t.split(/\||\s\/\s/);
 function buildKn() {
@@ -775,7 +819,7 @@ function addRule(k, t, syn, en, also) {
 }
 (function buildRules() {
   for (const r of RULES) addRule(...r);
-  buildKn();
+  buildKn(); buildEn();
   for (const [k, ...rest] of IN_LAW_TEMPLATES) for (const X of ['H', 'W']) {
     const en = rest[2].replace('Spouse', X === 'H' ? 'Husband' : 'Wife');
     addRule(k.replace('X', X), rest[0], rest[1], en);
@@ -830,7 +874,7 @@ function knPick(t, a, x) {        // "Anna|Thamma": elder or younger than a
 }
 function knLookup(a, toks) {
   const g = gender(a) === 'M' ? 'm:' : 'f:', c = toks.join('.'), st = strip(toks).join('.');
-  return KNR.get(g + c) || KNR.get(c) || KNR.get(g + st) || KNR.get(st);
+  return customGet('kn', toks) || KNR.get(g + c) || KNR.get(c) || KNR.get(g + st) || KNR.get(st);
 }
 // Kannada possessive: Appa → Appana, Ajji → Ajjiya, Magalu → Magala ("Appana Akkana Maga").
 const knGen = w => w.split(' / ').map(p => { const ws = p.split(' '), l = ws.pop(); return [...ws, /lu$/.test(l) ? l.slice(0, -2) + 'la' : /a$/.test(l) ? l + 'na' : /[ie]$/.test(l) ? l + 'ya' : l + 'ina'].join(' '); }).join(' / ');
@@ -845,15 +889,25 @@ function knDescribe(a, b, steps, toks) {
   words ||= toks.map(t => KNW[t]);
   return { t: words.map((w, i) => i < words.length - 1 ? knGen(w) : w).join(' '), syn: [], all: [], known: false };
 }
+const enLookup = toks => customGet('en', toks) || ENR.get(toks.join('.')) || ENR.get(strip(toks).join('.'));
+function enDescribe(toks) {
+  const e = enLookup(toks);
+  if (e) return { t: e.t, syn: e.syn, known: true };
+  for (let k = toks.length - 1; k >= 1; k--) {
+    const pe = enLookup(toks.slice(0, k));
+    if (pe) return { t: [pref(pe.t, 'en'), ...toks.slice(k).map(t => EN[t])].join('\'s '), syn: [], known: false };
+  }
+  const w = toks.map(t => EN[t]).join('\'s '); return { t: w[0].toUpperCase() + w.slice(1), syn: [], known: false };
+}
 function describe(a, b, steps) {
-  if (a === b) return { term: LANG === 'kn' ? 'Neevu (Self)' : 'Self (Swayam)', syn: [], en: 'Same person', code: '—', gen: 0 };
+  if (a === b) return { term: LANG === 'kn' ? 'Neevu (Self)' : LANG === 'en' ? 'You (Self)' : 'Self (Swayam)', syn: [], en: 'Same person', code: '—', gen: 0 };
   if (!steps) return null;
   const toks = steps.map(s => s.t), code = toks.join('.');
-  let ent = lookup(toks), term, syn = [], also = [];
+  let ent = customGet('hi', toks) || lookup(toks), term, syn = [], also = [];
   if (ent) { term = ent.t; syn = ent.syn; also = ent.also; }
   else {
     for (let k = toks.length - 1; k >= 1 && !term; k--) {
-      const pe = lookup(toks.slice(0, k));
+      const pe = customGet('hi', toks.slice(0, k)) || lookup(toks.slice(0, k));
       if (pe) term = composeHi([{ w: pref(pe.t, 'hi'), g: tokG(toks[k - 1]) }, ...toks.slice(k).map(t => ({ w: HI[t], g: tokG(t) }))]);
     }
     if (!term) term = composeHi(toks.map(t => ({ w: HI[t], g: tokG(t) })));
@@ -861,20 +915,22 @@ function describe(a, b, steps) {
   let en = toks.map(t => EN[t]).join('\'s '); en = en[0].toUpperCase() + en.slice(1);
   const notes = [], hi = term, kn = knDescribe(a, b, steps, toks), half = steps.length === 1 && steps[0].half;
   // Words shown: the chosen language, with the viewer's preferred synonym in front.
-  const lang = LANG === 'kn' ? 'kn' : 'hi', canon = lang === 'kn' ? kn.t : term, allSyn = lang === 'kn' ? kn.syn : syn;
+  const enD = enDescribe(toks), lang = LANG === 'kn' || LANG === 'en' ? LANG : 'hi';
+  const canon = lang === 'kn' ? kn.t : lang === 'en' ? enD.t : term, allSyn = lang === 'kn' ? kn.syn : lang === 'en' ? enD.syn : syn;
+  const custom = customGet(lang, toks)?.custom || null;
   const shown = pref(canon, lang);
   term = shown; syn = shown === canon ? allSyn : [canon, ...allSyn.filter(x => x !== shown)];
-  if (half) { term = (lang === 'kn' ? 'Mala-' : gender(b) === 'M' ? 'Sautela ' : 'Sauteli ') + term; en = 'Half-' + en.toLowerCase(); notes.push('shares only one parent'); }
+  if (half) { term = lang === 'en' ? 'Half-' + term.toLowerCase() : (lang === 'kn' ? 'Mala-' : gender(b) === 'M' ? 'Sautela ' : 'Sauteli ') + term; en = 'Half-' + en.toLowerCase(); notes.push('shares only one parent'); }
   const sp = steps.find(s => s.status && s.status !== 'married');
   if (sp) notes.push(sp.status === 'divorced' ? 'via a divorced marriage' : 'via a widowed marriage');
   const gen = toks.reduce((g, t) => g + (/^[FM]$/.test(t) ? 1 : /^[SD]$/.test(t) ? -1 : 0), 0);
   let hint = '';
   if (gen === 0 && toks.length > 1 && !toks.some(t => /[HW]/.test(t))) {
     const o = cmpAge(b, a);
-    if (o > 0) hint = 'Elder to you — call ' + (LANG === 'kn' ? (gender(b) === 'M' ? 'Anna' : 'Akka') : gender(b) === 'M' ? 'Bhaiya' : 'Didi');
+    if (o > 0) hint = LANG === 'en' ? 'Elder than you' : 'Elder to you — call ' + (LANG === 'kn' ? (gender(b) === 'M' ? 'Anna' : 'Akka') : gender(b) === 'M' ? 'Bhaiya' : 'Didi');
     else if (o < 0) hint = 'Younger than you';
   }
-  return { term, canon, lang, hi, kn: kn.all.length ? kn.all : [kn.t], syn, also, en, code, gen, hint, notes, known: lang === 'kn' ? kn.known : !!ent };
+  return { term, canon, lang, hi, kn: kn.all.length ? kn.all : [kn.t], enT: enD.t, custom, syn, also, en, code, gen, hint, notes, known: lang === 'kn' ? kn.known : lang === 'en' ? enD.known : !!ent };
 }
 function relate(a, b) { return describe(a, b, pathTo(bfsFrom(a), b)); }
 function relationsOf(a) {
@@ -886,6 +942,7 @@ function conceptsFor(q) {        // synonym index: exact match
   const n = norm(q), s = new Set(); if (!n) return [];
   for (const [, t] of DB.syn.prefix(n + '|')) s.add(t);
   for (const [k, w] of Object.entries(PREF)) if (norm(w) === n) s.add(k.slice(3));   // words people typed themselves
+  for (const w of Object.values(CUSTOM)) if (norm(w) === n) s.add(w);               // relation words people defined
   return [...s];
 }
 function suggest(q, max = 12) {   // synonym index: prefix range scan (autocomplete)
@@ -896,9 +953,9 @@ function suggest(q, max = 12) {   // synonym index: prefix range scan (autocompl
 function findByTerm(a, q) {
   const cs = conceptsFor(q); if (!cs.length) return { concepts: [], people: [] };
   // Match in the chosen language first; fall back to the other ("Kaka" is Chacha in Hindi but Chikkappa in Kannada).
-  const rs = relationsOf(a), inHi = r => cs.includes(r.hi) || (r.also || []).some(x => cs.includes(x)), inKn = r => r.kn.some(x => cs.includes(x));
-  const [first, second] = LANG === 'kn' ? [inKn, inHi] : [inHi, inKn];
-  let people = rs.filter(first); if (!people.length) people = rs.filter(second);
+  const rs = relationsOf(a), inHi = r => cs.includes(r.hi) || (r.also || []).some(x => cs.includes(x)), inKn = r => r.kn.some(x => cs.includes(x)), inEn = r => cs.includes(r.enT);
+  const order = LANG === 'kn' ? [inKn, inHi, inEn] : LANG === 'en' ? [inEn, inHi, inKn] : [inHi, inKn, inEn];
+  let people = []; for (const m of order) { people = rs.filter(m); if (people.length) break; }
   return { concepts: cs, people };
 }
 
@@ -1636,11 +1693,16 @@ document.addEventListener('click', e => {
   toast(w ? `Showing “${w}” for ${p.dataset.c}` : `Back to “${p.dataset.c}”`);
   renderAll(); if ($('#askOut').innerHTML) $('#askGo').click();
 });
+const customNote = r => `<span class="muted" style="font-weight:400;font-size:12px"> (your own definition · <a href="#" data-cdel="${esc(r.custom)}">remove</a>)</span>`;
+document.addEventListener('click', e => {
+  const d = e.target.closest('[data-cdel]'); if (!d) return; e.preventDefault();
+  setCustom(d.dataset.cdel, ''); toast('Removed your definition'); renderAll(); if ($('#askOut').innerHTML) $('#askGo').click();
+});
 function relCard(a, b) {
   const r = relate(a, b);
   if (!r) return `<div class="res">${esc(P(b).name)} is not connected to ${esc(P(a).name)} in this tree.</div>`;
   return `<div class="res"><div class="muted">${esc(P(b).name)} is ${esc(P(a).name)}'s</div>
-    <div class="big">${esc(r.term)}${prefNote(r)}</div>
+    <div class="big">${esc(r.term)}${r.custom ? customNote(r) : prefNote(r)}</div>
     ${r.syn.length || ownPill(r) ? `<div>${r.syn.map(w => ppill(r, w)).join('')}${ownPill(r)}</div><div class="muted" style="font-size:11.5px">Tap a word, or type your own, to show it instead everywhere.</div>` : ''}
     <div class="en mt">${esc(r.en)} · path <code>${esc(r.code)}</code></div>
     ${r.hint ? `<div class="en">${esc(r.hint)}</div>` : ''}${r.notes?.length ? `<div class="en">${esc(r.notes.join('; '))}</div>` : ''}</div>`;
@@ -1656,6 +1718,64 @@ function doFind() {
     ${people.length ? people.map(r => `<div style="margin-top:4px"><b>${esc(label(r.id))}</b> <span class="muted">— ${esc(r.term)}</span></div>`).join('') : '<div class="mt">No one with that relation yet.</div>'}</div>`;
 }
 
+/* ---------- Dictionary: define your own relation word ---------- */
+const LANG_NAME = { hi: 'Hindi', kn: 'Kannada', en: 'English' };
+const STEP_OPTS = ['F', 'M', 'H', 'W', 'S', 'D', 'B', 'eB', 'yB', 'Z', 'eZ', 'yZ'];
+const CDEF = { toks: ['F', 'yB'], open: false, word: '' };
+const enPhrase = toks => { const w = toks.map(t => EN[t]).join('\'s '); return w[0].toUpperCase() + w.slice(1); };
+// What a path is called now, in a language (no real people needed).
+function nameNow(lang, toks) {
+  if (lang === 'en') return enDescribe(toks).t;
+  if (lang === 'kn') {
+    const g = ME && P(ME) && gender(ME) === 'F' ? 'f:' : 'm:';
+    const get = ts => { const c = ts.join('.'), st = strip(ts).join('.'); return customGet('kn', ts) || KNR.get(g + c) || KNR.get(c) || KNR.get(g + st) || KNR.get(st); };
+    const e = get(toks); if (e) return pref(e.t.replace('|', ' / '), 'kn');
+    let words = null;
+    for (let k = toks.length - 1; k >= 1 && !words; k--) { const pe = get(toks.slice(0, k)); if (pe) words = [pref(pe.t.replace('|', ' / '), 'kn'), ...toks.slice(k).map(t => KNW[t])]; }
+    words ||= toks.map(t => KNW[t]);
+    return words.map((w, i) => i < words.length - 1 ? knGen(w) : w).join(' ');
+  }
+  const e = customGet('hi', toks) || lookup(toks);
+  if (e) return pref(e.t, 'hi');
+  for (let k = toks.length - 1; k >= 1; k--) { const pe = customGet('hi', toks.slice(0, k)) || lookup(toks.slice(0, k)); if (pe) return composeHi([{ w: pref(pe.t, 'hi'), g: tokG(toks[k - 1]) }, ...toks.slice(k).map(t => ({ w: HI[t], g: tokG(t) }))]); }
+  return composeHi(toks.map(t => ({ w: HI[t], g: tokG(t) })));
+}
+function customDefHtml(lg) {
+  const mine = Object.entries(CUSTOM).filter(([k]) => k.startsWith(lg + ':'));
+  const people = allIds().slice().sort((a, b) => P(a).name.localeCompare(P(b).name)).map(id => `<option value="${id}">${esc(label(id))}</option>`).join('');
+  return `<details class="cdef"${CDEF.open ? ' open' : ''}><summary>➕ Define your own relation word${mine.length ? ` <span class="tag">${mine.length}</span>` : ''}</summary>
+    <div class="muted" style="margin:6px 0 8px">Build the relation step by step — or fill it in from two people — then type what you call it. It replaces the word everywhere for <b>${LANG_NAME[lg]} names</b>, on this device.</div>
+    <div class="csteps"><span class="cyou">You</span>${CDEF.toks.map((t, i) => `<span class="carr">→</span><select data-ci="${i}">${STEP_OPTS.map(o => `<option value="${o}"${o === t ? ' selected' : ''}>${EN[o][0].toUpperCase() + EN[o].slice(1)}</option>`).join('')}</select>`).join('')}
+      ${CDEF.toks.length < 6 ? '<button class="sm" id="cAdd" title="Add a step">＋ step</button>' : ''}${CDEF.toks.length > 1 ? '<button class="sm" id="cRm" title="Remove the last step">－</button>' : ''}</div>
+    ${people ? `<div class="cfill"><span class="muted">or from two people:</span><select id="cA"><option value="">— you / A —</option>${people}</select><span class="muted">→</span><select id="cB"><option value="">— B —</option>${people}</select><button class="sm" id="cFill">Fill</button></div>` : ''}
+    <div class="cprev">Meaning: <b>${esc(enPhrase(CDEF.toks))}</b> · path <code>${esc(CDEF.toks.join('.'))}</code><br>Now called: <b>${esc(nameNow(lg, CDEF.toks))}</b></div>
+    <div class="row cword"><input id="cWord" maxlength="40" placeholder="Your word, e.g. ${lg === 'en' ? 'Uncle Raju' : lg === 'kn' ? 'Chikkappaji' : 'Chhote Papa'}" value="${esc(CDEF.word)}"><button class="pri" id="cSave" style="flex:0 0 auto">Save word</button></div>
+    ${mine.length ? `<table class="dt mt"><tr><th>Your word</th><th>Meaning</th><th>Path</th></tr>${mine.map(([k, w]) => `<tr><td class="t" style="white-space:nowrap">${esc(w)} <button class="sm" data-cdel="${esc(k)}" title="Remove this word" style="padding:0 6px;margin-left:4px">✕</button></td><td>${esc(enPhrase(k.slice(3).split('.')))}</td><td class="mono">${esc(k.slice(3))}</td></tr>`).join('')}</table>` : ''}
+  </details>`;
+}
+function wireCustomDef(body, lg) {
+  const d = body.querySelector('.cdef'); if (!d) return;
+  d.addEventListener('toggle', () => { CDEF.open = d.open; });
+  const keep = () => { CDEF.word = body.querySelector('#cWord').value; };
+  body.querySelectorAll('.csteps select').forEach(s => s.onchange = () => { keep(); CDEF.toks[+s.dataset.ci] = s.value; renderTab(); });
+  body.querySelector('#cAdd')?.addEventListener('click', () => { keep(); CDEF.toks.push('S'); renderTab(); });
+  body.querySelector('#cRm')?.addEventListener('click', () => { keep(); CDEF.toks.pop(); renderTab(); });
+  if (ME && body.querySelector('#cA')) body.querySelector('#cA').value = ME;
+  body.querySelector('#cFill')?.addEventListener('click', () => {
+    const a = body.querySelector('#cA').value, b = body.querySelector('#cB').value;
+    if (!a || !b || a === b) return toast('Pick two different people');
+    const st = pathTo(bfsFrom(a), b); if (!st) return toast(P(b).name + ' is not connected to ' + P(a).name);
+    keep(); CDEF.toks = st.map(x => x.t); renderTab();
+  });
+  body.querySelector('#cWord').onkeydown = e => { if (e.key === 'Enter') body.querySelector('#cSave').click(); };
+  body.querySelector('#cSave').onclick = () => {
+    const w = body.querySelector('#cWord').value.replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!w) return toast('Type the word you use');
+    setCustom(lg + ':' + CDEF.toks.join('.'), w); CDEF.word = '';
+    toast(`Saved: ${enPhrase(CDEF.toks)} = “${w}”`); renderAll();
+  };
+}
+
 /* ---------- bottom tabs ---------- */
 function renderTab() {
   const body = $('#tabBody');
@@ -1665,24 +1785,25 @@ function renderTab() {
     const rs = relationsOf(ME).sort((x, y) => y.gen - x.gen || x.code.length - y.code.length);
     const unrelated = allIds().length - rs.length - 1;
     body.innerHTML = `<table class="rt"><tr><th>Person</th><th>Relation to ${esc(P(ME).name)}</th><th>Also called</th><th>English</th><th>Path</th></tr>
-      ${rs.map(r => `<tr><td>${esc(label(r.id))}</td><td class="t">${esc(r.term)}${prefNote(r)}${r.hint ? `<div class="muted" style="font-weight:400">${esc(r.hint)}</div>` : ''}</td><td>${r.syn.slice(0, 6).map(w => ppill(r, w)).join('')}${ownPill(r)}</td><td>${esc(r.en)}${r.notes?.length ? ` <span class="muted">(${esc(r.notes.join('; '))})</span>` : ''}</td><td class="mono">${esc(r.code)}</td></tr>`).join('')}
+      ${rs.map(r => `<tr><td>${esc(label(r.id))}</td><td class="t">${esc(r.term)}${r.custom ? customNote(r) : prefNote(r)}${r.hint ? `<div class="muted" style="font-weight:400">${esc(r.hint)}</div>` : ''}</td><td>${r.syn.slice(0, 6).map(w => ppill(r, w)).join('')}${ownPill(r)}</td><td>${esc(r.en)}${r.notes?.length ? ` <span class="muted">(${esc(r.notes.join('; '))})</span>` : ''}</td><td class="mono">${esc(r.code)}</td></tr>`).join('')}
       </table>${unrelated > 0 ? `<div class="muted mt">${unrelated} people are not connected to ${esc(P(ME).name)}.</div>` : ''}`;
   } else if (TAB === 'dict') {
     const f = body.querySelector('#dictQ')?.value || '';
-    const n = norm(f), rows = [], kn = LANG === 'kn';
+    const n = norm(f), rows = [], kn = LANG === 'kn', enL = LANG === 'en';
     const enOf = k => { const h = DB.rules.get(k.replace(/^[mf]:/, '')); if (h) return h.en; const e = k.replace(/^[mf]:/, '').split('.').map(t => EN[t]).join('\'s '); return e[0].toUpperCase() + e.slice(1); };
-    const src = kn ? KN_RULES.map(([k]) => KNR.get(k)) : [...DB.rules.entries()].map(([, e]) => e);
+    const src = kn ? KN_RULES.map(([k]) => KNR.get(k)) : enL ? EN_RULES.map(([k]) => ENR.get(k)) : [...DB.rules.entries()].map(([, e]) => e);
     for (const e of src) {
       const en = enOf(e.k) + (e.k.startsWith('m:') ? ' (you are male)' : e.k.startsWith('f:') ? ' (you are female)' : '');
       if (!n || [e.t, ...e.syn, en, e.k].some(w => norm(w).includes(n))) rows.push({ ...e, en });
     }
-    const lg = kn ? 'kn' : 'hi', shown = e => e.t.includes('|') ? e.t.replace('|', ' / ') + ' (by age)' : pref(e.t, lg);
+    const lg = kn ? 'kn' : enL ? 'en' : 'hi', shown = e => e.t.includes('|') ? e.t.replace('|', ' / ') + ' (by age)' : pref(e.t, lg);
     const cell = e => { const r = { canon: e.t.includes('|') || / \/ /.test(e.t) ? null : e.t, lang: lg, term: shown(e) }; const words = r.canon && r.term !== r.canon ? [r.canon, ...e.syn.filter(x => x !== r.term)] : e.syn; return words.map(w => ppill(r, w)).join('') + ownPill(r); };
-    body.innerHTML = `<input id="dictQ" placeholder="Filter terms… (e.g. sasur, saddu, F.Z)" value="${esc(f)}" style="max-width:340px;margin-bottom:8px">
+    body.innerHTML = customDefHtml(lg) + `<input id="dictQ" placeholder="Filter terms… (e.g. sasur, saddu, F.Z)" value="${esc(f)}" style="max-width:340px;margin-bottom:8px">
       ${Object.keys(PREF).some(k => k.startsWith(lg + ':')) ? '<button class="sm" id="prefReset" style="margin-left:8px">Reset my preferred words</button>' : ''}
       <table class="dt"><tr><th>Term</th><th>Synonyms <span class="muted" style="font-weight:400;text-transform:none">— tap one to use it instead</span></th><th>Meaning</th><th>Path code</th></tr>
       ${rows.map(e => `<tr><td class="t">${esc(shown(e))}${!e.t.includes('|') && shown(e) !== e.t ? ` <span class="muted" style="font-weight:400">(${esc(e.t)})</span>` : ''}</td><td>${cell(e)}</td><td>${esc(e.en)}</td><td class="mono">${esc(e.k)}</td></tr>`).join('')}</table>
-      <div class="muted mt">${rows.length} ${kn ? 'Kannada' : 'Hindi'} rules ·${kn ? ' “Anna / Thamma (by age)” = elder or younger than you: father\'s brother\'s and mother\'s sister\'s children count as brothers and sisters. m:/f: = only when you are male/female.' : ''} Path codes: F/M father/mother, S/D son/daughter, H/W husband/wife, B/Z brother/sister, e/y = elder/younger. Unknown longer paths are composed automatically (e.g. “Fufere Bhai ki Patni”).</div>`;
+      <div class="muted mt">${rows.length} ${kn ? 'Kannada' : enL ? 'English' : 'Hindi'} rules ·${kn ? ' “Anna / Thamma (by age)” = elder or younger than you: father\'s brother\'s and mother\'s sister\'s children count as brothers and sisters. m:/f: = only when you are male/female.' : ''} Path codes: F/M father/mother, S/D son/daughter, H/W husband/wife, B/Z brother/sister, e/y = elder/younger. Unknown longer paths are composed automatically (e.g. “Fufere Bhai ki Patni”).</div>`;
+    wireCustomDef(body, lg);
     body.querySelector('#prefReset')?.addEventListener('click', () => { for (const k of Object.keys(PREF)) if (k.startsWith(lg + ':')) delete PREF[k]; localStorage.setItem('kutumb-pref', JSON.stringify(PREF)); renderAll(); });
     const inp = body.querySelector('#dictQ'); inp.oninput = () => { renderTab(); const i = $('#dictQ'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); };
   } else {
@@ -1870,7 +1991,7 @@ const TOUR = {
     ['👆', 'Tap a card', '<p>Tap anyone to see their details, parents, spouse, children and birthday.</p><p>Drag to move, pinch or <span class="k">＋</span> <span class="k">－</span> to zoom, <span class="k">Fit</span> to see everything. Or type a name in <span class="k">Search people</span>.</p>'],
     ['🌿', 'Other branches', '<p><span class="k">Tree of</span> picks whose family is shown — father’s side, mother’s side, in-laws.</p><p><span class="k">★ Everyone</span> shows the whole family. The <span class="k">↑ family</span> tag on a card opens that person’s own parents’ tree.</p>'],
     ['❓', 'Ask a relation', '<p><b>Ask: what is B to A?</b> — pick two people, get the word (e.g. <i>Chachiya Sasur</i>) and its meaning.</p><p><b>Find by relation name</b> — type <i>chachi</i> or <i>saddu</i> and see who it is. On a phone these are in <span class="k">＋ Add &amp; ask</span>.</p>'],
-    ['🗣️', 'Your words, your language', '<p>Say <i>Kaka</i> instead of <i>Chacha</i>? Tap a synonym, or <span class="k">✎ Type my own</span>. It changes everywhere, on your device.</p><p>Switch <span class="k">हिंदी Hindi names</span> to <span class="k">ಕನ್ನಡ Kannada names</span> for Kannada words.</p>'],
+    ['🗣️', 'Your words, your language', '<p>Say <i>Kaka</i> instead of <i>Chacha</i>? Tap a synonym, or <span class="k">✎ Type my own</span>. It changes everywhere, on your device.</p><p>Want a new word for any relation? <b>Dictionary → ➕ Define your own relation word</b>. Prefer English or Kannada? Change <span class="k">हिंदी Hindi names</span> to <span class="k">English names</span> or <span class="k">ಕನ್ನಡ Kannada names</span>.</p>'],
     ['✏️', 'Want to add family?', '<p>Everyone can view. To add or change people: <span class="k">Sign in</span> with Google, tap <span class="k">Request edit access</span>, and the admin approves.</p><p>Open this tour again any time from <span class="k">❓ Guide</span>.</p>'],
   ] },
   hi: { back: 'पीछे', next: 'आगे', done: 'शुरू करें', no: 'यह दोबारा न दिखाएँ', full: 'पूरी गाइड पढ़ें →', of: (a, b) => `${b} में से ${a}`, me: '— अपना नाम चुनें —', s: [
@@ -1879,7 +2000,7 @@ const TOUR = {
     ['👆', 'कार्ड पर टैप करें', '<p>किसी पर भी टैप करें — उनकी जानकारी, माता-पिता, पति/पत्नी, बच्चे और जन्मदिन दिखेंगे।</p><p>सरकाने के लिए खींचें, ज़ूम के लिए पिंच या <span class="k">＋</span> <span class="k">－</span>, सब देखने के लिए <span class="k">Fit</span>। या <span class="k">Search people</span> में नाम लिखें।</p>'],
     ['🌿', 'दूसरी शाखाएँ', '<p><span class="k">Tree of</span> से चुनें किसका परिवार दिखे — पिता की तरफ़, ननिहाल, ससुराल।</p><p><span class="k">★ Everyone</span> पूरा परिवार दिखाता है। कार्ड पर <span class="k">↑ family</span> उस व्यक्ति के अपने माता-पिता का पेड़ खोलता है।</p>'],
     ['❓', 'रिश्ता पूछें', '<p><b>Ask: what is B to A?</b> — दो लोग चुनें, रिश्ते का नाम (जैसे <i>चचिया ससुर</i>) और मतलब पाएँ।</p><p><b>Find by relation name</b> — <i>chachi</i> या <i>saddu</i> लिखें और देखें कौन है। फ़ोन पर ये <span class="k">＋ Add &amp; ask</span> में हैं।</p>'],
-    ['🗣️', 'अपने शब्द, अपनी भाषा', '<p><i>चाचा</i> की जगह <i>काका</i> कहते हैं? कोई दूसरा नाम टैप करें, या <span class="k">✎ Type my own</span>। आपके फ़ोन पर हर जगह बदल जाएगा।</p><p>कन्नड़ शब्दों के लिए <span class="k">हिंदी Hindi names</span> को <span class="k">ಕನ್ನಡ Kannada names</span> पर करें।</p>'],
+    ['🗣️', 'अपने शब्द, अपनी भाषा', '<p><i>चाचा</i> की जगह <i>काका</i> कहते हैं? कोई दूसरा नाम टैप करें, या <span class="k">✎ Type my own</span>। आपके फ़ोन पर हर जगह बदल जाएगा।</p><p>किसी रिश्ते के लिए नया शब्द? <b>Dictionary → ➕ Define your own relation word</b>। अंग्रेज़ी या कन्नड़ चाहिए? <span class="k">हिंदी Hindi names</span> को <span class="k">English names</span> या <span class="k">ಕನ್ನಡ Kannada names</span> पर करें।</p>'],
     ['✏️', 'परिवार जोड़ना है?', '<p>देख हर कोई सकता है। जोड़ने या बदलने के लिए: Google से <span class="k">Sign in</span> करें, <span class="k">Request edit access</span> दबाएँ, एडमिन मंज़ूरी देंगे।</p><p>यह टूर कभी भी <span class="k">❓ Guide</span> से फिर खोलें।</p>'],
   ] },
   kn: { back: 'ಹಿಂದೆ', next: 'ಮುಂದೆ', done: 'ಶುರು ಮಾಡಿ', no: 'ಇದನ್ನು ಮತ್ತೆ ತೋರಿಸಬೇಡ', full: 'ಪೂರ್ಣ ಮಾರ್ಗದರ್ಶಿ ಓದಿ →', of: (a, b) => `${b} ರಲ್ಲಿ ${a}`, me: '— ನಿಮ್ಮ ಹೆಸರು ಆರಿಸಿ —', s: [
@@ -1888,7 +2009,7 @@ const TOUR = {
     ['👆', 'ಕಾರ್ಡ್ ಟ್ಯಾಪ್ ಮಾಡಿ', '<p>ಯಾರ ಮೇಲಾದರೂ ಟ್ಯಾಪ್ ಮಾಡಿ — ಅವರ ವಿವರ, ತಂದೆ-ತಾಯಿ, ಗಂಡ/ಹೆಂಡತಿ, ಮಕ್ಕಳು, ಹುಟ್ಟುಹಬ್ಬ ಕಾಣುತ್ತದೆ.</p><p>ಸರಿಸಲು ಎಳೆಯಿರಿ, ಝೂಮ್‌ಗೆ ಪಿಂಚ್ ಅಥವಾ <span class="k">＋</span> <span class="k">－</span>, ಎಲ್ಲ ನೋಡಲು <span class="k">Fit</span>. ಅಥವಾ <span class="k">Search people</span> ನಲ್ಲಿ ಹೆಸರು ಟೈಪ್ ಮಾಡಿ.</p>'],
     ['🌿', 'ಇತರ ಶಾಖೆಗಳು', '<p><span class="k">Tree of</span> ನಿಂದ ಯಾರ ಕುಟುಂಬ ಕಾಣಬೇಕು ಎಂದು ಆರಿಸಿ — ಅಪ್ಪನ ಕಡೆ, ಅಮ್ಮನ ಕಡೆ, ಹೆಂಡತಿಯ ಕಡೆ.</p><p><span class="k">★ Everyone</span> ಇಡೀ ಕುಟುಂಬ ತೋರಿಸುತ್ತದೆ. ಕಾರ್ಡ್‌ನ <span class="k">↑ family</span> ಆ ವ್ಯಕ್ತಿಯ ತಂದೆ-ತಾಯಿಯ ವೃಕ್ಷ ತೆರೆಯುತ್ತದೆ.</p>'],
     ['❓', 'ಸಂಬಂಧ ಕೇಳಿ', '<p><b>Ask: what is B to A?</b> — ಇಬ್ಬರನ್ನು ಆರಿಸಿ, ಸಂಬಂಧದ ಪದ (ಉದಾ. <i>ಮಾವನ ತಮ್ಮ</i>) ಮತ್ತು ಅರ್ಥ ಪಡೆಯಿರಿ.</p><p><b>Find by relation name</b> — <i>chikkamma</i> ಅಥವಾ <i>maava</i> ಟೈಪ್ ಮಾಡಿ ಯಾರು ಎಂದು ನೋಡಿ. ಫೋನ್‌ನಲ್ಲಿ ಇವು <span class="k">＋ Add &amp; ask</span> ನಲ್ಲಿವೆ.</p>'],
-    ['🗣️', 'ನಿಮ್ಮ ಪದಗಳು, ನಿಮ್ಮ ಭಾಷೆ', '<p><i>ಅಪ್ಪ</i> ಬದಲು <i>ಅಪ್ಪಾಜಿ</i> ಎನ್ನುತ್ತೀರಾ? ಸಮಾನಾರ್ಥಕ ಪದ ಟ್ಯಾಪ್ ಮಾಡಿ, ಅಥವಾ <span class="k">✎ Type my own</span>. ನಿಮ್ಮ ಫೋನ್‌ನಲ್ಲಿ ಎಲ್ಲ ಕಡೆ ಬದಲಾಗುತ್ತದೆ.</p><p>ಭಾಷೆ: <span class="k">ಕನ್ನಡ Kannada names</span> ಅಥವಾ <span class="k">हिंदी Hindi names</span>.</p>'],
+    ['🗣️', 'ನಿಮ್ಮ ಪದಗಳು, ನಿಮ್ಮ ಭಾಷೆ', '<p><i>ಅಪ್ಪ</i> ಬದಲು <i>ಅಪ್ಪಾಜಿ</i> ಎನ್ನುತ್ತೀರಾ? ಸಮಾನಾರ್ಥಕ ಪದ ಟ್ಯಾಪ್ ಮಾಡಿ, ಅಥವಾ <span class="k">✎ Type my own</span>. ನಿಮ್ಮ ಫೋನ್‌ನಲ್ಲಿ ಎಲ್ಲ ಕಡೆ ಬದಲಾಗುತ್ತದೆ.</p><p>ಯಾವುದೇ ಸಂಬಂಧಕ್ಕೆ ಹೊಸ ಪದ? <b>Dictionary → ➕ Define your own relation word</b>. ಭಾಷೆ: <span class="k">ಕನ್ನಡ Kannada names</span>, <span class="k">हिंदी Hindi names</span> ಅಥವಾ <span class="k">English names</span>.</p>'],
     ['✏️', 'ಕುಟುಂಬದವರನ್ನು ಸೇರಿಸಬೇಕೇ?', '<p>ಎಲ್ಲರೂ ನೋಡಬಹುದು. ಸೇರಿಸಲು ಅಥವಾ ಬದಲಿಸಲು: Google ನಿಂದ <span class="k">Sign in</span>, <span class="k">Request edit access</span> ಒತ್ತಿ, ಅಡ್ಮಿನ್ ಒಪ್ಪುತ್ತಾರೆ.</p><p>ಈ ಪರಿಚಯವನ್ನು <span class="k">❓ Guide</span> ನಿಂದ ಯಾವಾಗ ಬೇಕಾದರೂ ಮತ್ತೆ ತೆರೆಯಿರಿ.</p>'],
   ] },
 };
