@@ -1188,7 +1188,7 @@ function renderAccessCard() {
       <button class="pri mt" id="acSignIn">Sign in to request access</button>`;
     $('#acSignIn').onclick = () => $('#btnAuth').click();
   } else if (REQ_PENDING) {
-    c.innerHTML = `<h3>Request sent</h3><div>You asked for edit access as <b>${esc(USER.email)}</b>. Aarush gets an email and will approve it; this page unlocks by itself.</div>
+    c.innerHTML = `<h3>Request sent</h3><div>You asked for edit access as <b>${esc(USER.email)}</b>. The admin gets an email and will approve it; this page unlocks by itself.</div>
       <button class="sm mt" id="acReq2">Change my note</button>`;
     $('#acReq2').onclick = () => { REQ_PENDING = false; renderAccessCard(); };
   } else {
@@ -1807,7 +1807,7 @@ function showNotice(force) {
     <div>Everyone can still <b>view</b> it. To <b>add or change</b> people:</div>
     <ol><li>${USER ? '✓ Signed in as <b>' + esc(USER.email) + '</b>' : '<b>Sign in with Google</b>'}</li>
     <li>${REQ_PENDING ? '✓ Request sent' : 'Tap <b>Request edit access</b> and say who you are'}</li>
-    <li>Wait for Aarush to approve — the page unlocks by itself</li></ol>
+    <li>Wait for the admin to approve — the page unlocks by itself</li></ol>
     ${!USER ? '<button class="pri sm" id="ntSign">Sign in with Google</button>' : !REQ_PENDING ? '<button class="pri sm" id="ntReq">Request edit access</button>' : ''}`;
   n.classList.add('on');
   $('#ntClose').onclick = () => { localStorage.setItem('kutumb-notice-lock', USER ? 'in' : 'out'); n.classList.remove('on'); };
