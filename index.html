@@ -136,6 +136,22 @@ body:not(.ro) .ro-only{display:none!important}
 .stat{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 .stat b{display:block;font-size:13px}.stat span{color:var(--mute);font-size:12px}
 #mnav{display:none}
+#tour .mbox{width:min(440px,100%);padding:18px 20px 14px;position:relative}
+.ttop{display:flex;align-items:center;gap:8px;margin-bottom:6px}.ttop .sp{flex:1}
+.tlang{display:flex;gap:2px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:2px}
+.tlang button{border:none;background:none;padding:2px 8px;font-size:13px;border-radius:6px}.tlang button.on{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12);color:var(--acc);font-weight:600}
+.tstep{font-size:12px;color:var(--mute)}
+#tBody{min-height:250px;display:flex;flex-direction:column;align-items:center;text-align:center;padding:6px 4px 0}
+#tBody .ti{font-size:52px;line-height:1.1;margin:8px 0 6px}
+#tBody h3{font-size:20px;margin:4px 0 8px;text-transform:none;letter-spacing:0;color:var(--ink)}
+#tBody p{margin:4px 0;font-size:15px;line-height:1.5;color:#3a4152}
+#tBody .k{display:inline-block;border:1px solid var(--line);background:#fafbff;border-radius:6px;padding:0 6px;font-weight:600;font-size:14px;white-space:nowrap;color:var(--ink)}
+#tBody select{margin-top:10px;max-width:280px}
+.tdots{display:flex;justify-content:center;gap:6px;margin:12px 0 10px}
+.tdots i{width:8px;height:8px;border-radius:50%;background:var(--line);cursor:pointer}.tdots i.on{background:var(--acc);width:20px;border-radius:4px}
+.tnav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.tnav .sp{flex:1}
+.tno{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);cursor:pointer}.tno input{width:auto;margin:0}
+.tfull{display:block;text-align:center;font-size:13px;margin-top:10px;color:var(--acc)}
 .dclose{float:right;border:none;background:none;font-size:20px;line-height:1;padding:0 4px;color:var(--mute)}
 @media (max-width:820px){
   body{font-size:15px}
@@ -185,7 +201,7 @@ body:not(.ro) .ro-only{display:none!important}
   <span class="sp"></span>
   <div class="search"><input id="q" placeholder="Search people…" autocomplete="off"><div class="dd" id="qdd"></div></div>
   <span class="cloud" id="cloud"></span><span id="who"></span>
-  <div class="hbtns"><a href="guide/" id="btnGuide" class="hbtn" title="How to use Kutumb">❓ Guide</a><button id="btnHistory" class="shared-only">🕘 History</button><button id="btnEditors" class="owner-only">👥 Editors<span class="badge" id="reqBadge"></span></button><button id="btnAuth" class="shared-only sm">Sign in</button><button id="btnSample" class="local-only">Load sample family</button>
+  <div class="hbtns"><a href="guide/" id="btnGuide" class="hbtn" title="Quick tour of Kutumb">❓ Guide</a><button id="btnHistory" class="shared-only">🕘 History</button><button id="btnEditors" class="owner-only">👥 Editors<span class="badge" id="reqBadge"></span></button><button id="btnAuth" class="shared-only sm">Sign in</button><button id="btnSample" class="local-only">Load sample family</button>
   <button id="btnExport">Export</button>
   <button id="btnImport" class="ed">Import</button>
   <button id="btnClear" class="danger local-only">Clear</button></div>
@@ -325,6 +341,13 @@ body:not(.ro) .ro-only{display:none!important}
   <h3 id="kidsTitle"></h3><div class="muted" id="kidsNote"></div>
   <div id="kidsList" class="mt"></div>
   <div class="mbtns"><button id="kidsNo">No, another marriage</button><button class="pri" id="kidsYes">Yes, link</button></div>
+</div></div>
+<div class="modal" id="tour"><div class="mbox" role="dialog" aria-modal="true" aria-label="Quick tour">
+  <div class="ttop"><span class="tlang" id="tLang"><button data-l="en">EN</button><button data-l="hi">हिं</button><button data-l="kn">ಕ</button></span><span class="tstep" id="tStep"></span><span class="sp"></span><button class="dclose" id="tClose" title="Close">×</button></div>
+  <div id="tBody"></div>
+  <div class="tdots" id="tDots"></div>
+  <div class="tnav"><label class="tno"><input type="checkbox" id="tNo"><span id="tNoL"></span></label><span class="sp"></span><button id="tBack"></button><button class="pri" id="tNext"></button></div>
+  <a class="tfull" id="tFull" href="guide/"></a>
 </div></div>
 <div class="toast" id="toast"></div>
 
@@ -1802,6 +1825,7 @@ $('#loginEmailShow').onclick = () => { $('#loginEmailBox').style.display = ''; $
 // The notice: how editing works now. Shown to everyone who can't edit, until they close it.
 function showNotice(force) {
   const n = $('#notice');
+  if ($('#tour').classList.contains('on')) { n.classList.remove('on'); return; }
   if (!SHARED || IS_EDITOR || !LOADED_AUTH || (!force && localStorage.getItem('kutumb-notice-lock') === (USER ? 'in' : 'out'))) { n.classList.remove('on'); return; }
   n.innerHTML = `<button class="dclose" id="ntClose" title="Close">×</button>
     <b>🔒 The family tree is now protected</b>
@@ -1837,6 +1861,72 @@ $('#loginGo').onclick = async () => {
   if (error) toast(error.message); else { $('#login').classList.remove('on'); toast('Check your email for the sign-in link'); }
 };
 $('#loginEmail').onkeydown = e => { if (e.key === 'Enter') $('#loginGo').click(); };
+
+/* ---------- quick tour: a few slides on first visit ---------- */
+const TOUR = {
+  en: { back: 'Back', next: 'Next', done: 'Start exploring', no: "Don't show this again", full: 'Read the full guide →', of: (a, b) => `${a} of ${b}`, me: '— pick your name —', s: [
+    ['🌳', 'Welcome to Kutumb', '<p>Our family tree, for everyone in the family to look at.</p><p>It also tells you what to call each relative — <i>Chacha, Bua, Bhabhi, Saddu, Fufa…</i></p>'],
+    ['🙋', 'First, choose yourself', '<p>Pick your name in <span class="k">View as</span>. Every card then shows what that person is <b>to you</b>.</p>', 'me'],
+    ['👆', 'Tap a card', '<p>Tap anyone to see their details, parents, spouse, children and birthday.</p><p>Drag to move, pinch or <span class="k">＋</span> <span class="k">－</span> to zoom, <span class="k">Fit</span> to see everything. Or type a name in <span class="k">Search people</span>.</p>'],
+    ['🌿', 'Other branches', '<p><span class="k">Tree of</span> picks whose family is shown — father’s side, mother’s side, in-laws.</p><p><span class="k">★ Everyone</span> shows the whole family. The <span class="k">↑ family</span> tag on a card opens that person’s own parents’ tree.</p>'],
+    ['❓', 'Ask a relation', '<p><b>Ask: what is B to A?</b> — pick two people, get the word (e.g. <i>Chachiya Sasur</i>) and its meaning.</p><p><b>Find by relation name</b> — type <i>chachi</i> or <i>saddu</i> and see who it is. On a phone these are in <span class="k">＋ Add &amp; ask</span>.</p>'],
+    ['🗣️', 'Your words, your language', '<p>Say <i>Kaka</i> instead of <i>Chacha</i>? Tap a synonym, or <span class="k">✎ Type my own</span>. It changes everywhere, on your device.</p><p>Switch <span class="k">हिंदी Hindi names</span> to <span class="k">ಕನ್ನಡ Kannada names</span> for Kannada words.</p>'],
+    ['✏️', 'Want to add family?', '<p>Everyone can view. To add or change people: <span class="k">Sign in</span> with Google, tap <span class="k">Request edit access</span>, and the admin approves.</p><p>Open this tour again any time from <span class="k">❓ Guide</span>.</p>'],
+  ] },
+  hi: { back: 'पीछे', next: 'आगे', done: 'शुरू करें', no: 'यह दोबारा न दिखाएँ', full: 'पूरी गाइड पढ़ें →', of: (a, b) => `${b} में से ${a}`, me: '— अपना नाम चुनें —', s: [
+    ['🌳', 'कुटुंब में स्वागत है', '<p>हमारे परिवार का पेड़ — परिवार के हर सदस्य के देखने के लिए।</p><p>यह यह भी बताता है कि किस रिश्तेदार को क्या कहते हैं — <i>चाचा, बुआ, भाभी, साढ़ू, फूफा…</i></p>'],
+    ['🙋', 'पहले, अपना नाम चुनें', '<p><span class="k">View as</span> में अपना नाम चुनें। फिर हर कार्ड पर दिखेगा कि वह व्यक्ति <b>आपका</b> क्या लगता है।</p>', 'me'],
+    ['👆', 'कार्ड पर टैप करें', '<p>किसी पर भी टैप करें — उनकी जानकारी, माता-पिता, पति/पत्नी, बच्चे और जन्मदिन दिखेंगे।</p><p>सरकाने के लिए खींचें, ज़ूम के लिए पिंच या <span class="k">＋</span> <span class="k">－</span>, सब देखने के लिए <span class="k">Fit</span>। या <span class="k">Search people</span> में नाम लिखें।</p>'],
+    ['🌿', 'दूसरी शाखाएँ', '<p><span class="k">Tree of</span> से चुनें किसका परिवार दिखे — पिता की तरफ़, ननिहाल, ससुराल।</p><p><span class="k">★ Everyone</span> पूरा परिवार दिखाता है। कार्ड पर <span class="k">↑ family</span> उस व्यक्ति के अपने माता-पिता का पेड़ खोलता है।</p>'],
+    ['❓', 'रिश्ता पूछें', '<p><b>Ask: what is B to A?</b> — दो लोग चुनें, रिश्ते का नाम (जैसे <i>चचिया ससुर</i>) और मतलब पाएँ।</p><p><b>Find by relation name</b> — <i>chachi</i> या <i>saddu</i> लिखें और देखें कौन है। फ़ोन पर ये <span class="k">＋ Add &amp; ask</span> में हैं।</p>'],
+    ['🗣️', 'अपने शब्द, अपनी भाषा', '<p><i>चाचा</i> की जगह <i>काका</i> कहते हैं? कोई दूसरा नाम टैप करें, या <span class="k">✎ Type my own</span>। आपके फ़ोन पर हर जगह बदल जाएगा।</p><p>कन्नड़ शब्दों के लिए <span class="k">हिंदी Hindi names</span> को <span class="k">ಕನ್ನಡ Kannada names</span> पर करें।</p>'],
+    ['✏️', 'परिवार जोड़ना है?', '<p>देख हर कोई सकता है। जोड़ने या बदलने के लिए: Google से <span class="k">Sign in</span> करें, <span class="k">Request edit access</span> दबाएँ, एडमिन मंज़ूरी देंगे।</p><p>यह टूर कभी भी <span class="k">❓ Guide</span> से फिर खोलें।</p>'],
+  ] },
+  kn: { back: 'ಹಿಂದೆ', next: 'ಮುಂದೆ', done: 'ಶುರು ಮಾಡಿ', no: 'ಇದನ್ನು ಮತ್ತೆ ತೋರಿಸಬೇಡ', full: 'ಪೂರ್ಣ ಮಾರ್ಗದರ್ಶಿ ಓದಿ →', of: (a, b) => `${b} ರಲ್ಲಿ ${a}`, me: '— ನಿಮ್ಮ ಹೆಸರು ಆರಿಸಿ —', s: [
+    ['🌳', 'ಕುಟುಂಬಕ್ಕೆ ಸ್ವಾಗತ', '<p>ನಮ್ಮ ಮನೆತನದ ವಂಶವೃಕ್ಷ — ಕುಟುಂಬದ ಎಲ್ಲರೂ ನೋಡಲು.</p><p>ಯಾವ ಸಂಬಂಧಿಕರನ್ನು ಏನೆಂದು ಕರೆಯಬೇಕು ಎಂದೂ ಹೇಳುತ್ತದೆ — <i>ಚಿಕ್ಕಪ್ಪ, ದೊಡ್ಡಪ್ಪ, ಅತ್ತೆ, ಮಾವ, ಭಾವ…</i></p>'],
+    ['🙋', 'ಮೊದಲು, ನಿಮ್ಮನ್ನು ಆರಿಸಿ', '<p><span class="k">View as</span> ನಲ್ಲಿ ನಿಮ್ಮ ಹೆಸರು ಆರಿಸಿ. ಆಗ ಪ್ರತಿ ಕಾರ್ಡ್ ಮೇಲೆ ಆ ವ್ಯಕ್ತಿ <b>ನಿಮಗೆ</b> ಏನಾಗಬೇಕು ಎಂದು ಕಾಣುತ್ತದೆ.</p><p>ಕನ್ನಡ ಪದಗಳಿಗೆ ಮೇಲೆ <span class="k">ಕನ್ನಡ Kannada names</span> ಆರಿಸಿ.</p>', 'me'],
+    ['👆', 'ಕಾರ್ಡ್ ಟ್ಯಾಪ್ ಮಾಡಿ', '<p>ಯಾರ ಮೇಲಾದರೂ ಟ್ಯಾಪ್ ಮಾಡಿ — ಅವರ ವಿವರ, ತಂದೆ-ತಾಯಿ, ಗಂಡ/ಹೆಂಡತಿ, ಮಕ್ಕಳು, ಹುಟ್ಟುಹಬ್ಬ ಕಾಣುತ್ತದೆ.</p><p>ಸರಿಸಲು ಎಳೆಯಿರಿ, ಝೂಮ್‌ಗೆ ಪಿಂಚ್ ಅಥವಾ <span class="k">＋</span> <span class="k">－</span>, ಎಲ್ಲ ನೋಡಲು <span class="k">Fit</span>. ಅಥವಾ <span class="k">Search people</span> ನಲ್ಲಿ ಹೆಸರು ಟೈಪ್ ಮಾಡಿ.</p>'],
+    ['🌿', 'ಇತರ ಶಾಖೆಗಳು', '<p><span class="k">Tree of</span> ನಿಂದ ಯಾರ ಕುಟುಂಬ ಕಾಣಬೇಕು ಎಂದು ಆರಿಸಿ — ಅಪ್ಪನ ಕಡೆ, ಅಮ್ಮನ ಕಡೆ, ಹೆಂಡತಿಯ ಕಡೆ.</p><p><span class="k">★ Everyone</span> ಇಡೀ ಕುಟುಂಬ ತೋರಿಸುತ್ತದೆ. ಕಾರ್ಡ್‌ನ <span class="k">↑ family</span> ಆ ವ್ಯಕ್ತಿಯ ತಂದೆ-ತಾಯಿಯ ವೃಕ್ಷ ತೆರೆಯುತ್ತದೆ.</p>'],
+    ['❓', 'ಸಂಬಂಧ ಕೇಳಿ', '<p><b>Ask: what is B to A?</b> — ಇಬ್ಬರನ್ನು ಆರಿಸಿ, ಸಂಬಂಧದ ಪದ (ಉದಾ. <i>ಮಾವನ ತಮ್ಮ</i>) ಮತ್ತು ಅರ್ಥ ಪಡೆಯಿರಿ.</p><p><b>Find by relation name</b> — <i>chikkamma</i> ಅಥವಾ <i>maava</i> ಟೈಪ್ ಮಾಡಿ ಯಾರು ಎಂದು ನೋಡಿ. ಫೋನ್‌ನಲ್ಲಿ ಇವು <span class="k">＋ Add &amp; ask</span> ನಲ್ಲಿವೆ.</p>'],
+    ['🗣️', 'ನಿಮ್ಮ ಪದಗಳು, ನಿಮ್ಮ ಭಾಷೆ', '<p><i>ಅಪ್ಪ</i> ಬದಲು <i>ಅಪ್ಪಾಜಿ</i> ಎನ್ನುತ್ತೀರಾ? ಸಮಾನಾರ್ಥಕ ಪದ ಟ್ಯಾಪ್ ಮಾಡಿ, ಅಥವಾ <span class="k">✎ Type my own</span>. ನಿಮ್ಮ ಫೋನ್‌ನಲ್ಲಿ ಎಲ್ಲ ಕಡೆ ಬದಲಾಗುತ್ತದೆ.</p><p>ಭಾಷೆ: <span class="k">ಕನ್ನಡ Kannada names</span> ಅಥವಾ <span class="k">हिंदी Hindi names</span>.</p>'],
+    ['✏️', 'ಕುಟುಂಬದವರನ್ನು ಸೇರಿಸಬೇಕೇ?', '<p>ಎಲ್ಲರೂ ನೋಡಬಹುದು. ಸೇರಿಸಲು ಅಥವಾ ಬದಲಿಸಲು: Google ನಿಂದ <span class="k">Sign in</span>, <span class="k">Request edit access</span> ಒತ್ತಿ, ಅಡ್ಮಿನ್ ಒಪ್ಪುತ್ತಾರೆ.</p><p>ಈ ಪರಿಚಯವನ್ನು <span class="k">❓ Guide</span> ನಿಂದ ಯಾವಾಗ ಬೇಕಾದರೂ ಮತ್ತೆ ತೆರೆಯಿರಿ.</p>'],
+  ] },
+};
+let tourI = 0, tourL = localStorage.getItem('kutumb-guide-lang') || (LANG === 'kn' ? 'kn' : 'en');
+if (!TOUR[tourL]) tourL = 'en';
+function renderTour() {
+  const T = TOUR[tourL], n = T.s.length, [ic, ti, body, extra] = T.s[tourI];
+  let html = `<div class="ti">${ic}</div><h3>${ti}</h3>${body}`;
+  if (extra === 'me') {
+    const ids = allIds().slice().sort((a, b) => P(a).name.localeCompare(P(b).name));
+    if (ids.length) html += `<select id="tMe"><option value="">${T.me}</option>${ids.map(id => `<option value="${id}"${id === ME ? ' selected' : ''}>${esc(label(id))}</option>`).join('')}</select>`;
+  }
+  $('#tBody').innerHTML = html;
+  $('#tStep').textContent = T.of(tourI + 1, n);
+  $('#tDots').innerHTML = T.s.map((_, i) => `<i data-i="${i}" class="${i === tourI ? 'on' : ''}"></i>`).join('');
+  $('#tBack').textContent = T.back; $('#tBack').style.visibility = tourI ? '' : 'hidden';
+  $('#tNext').textContent = tourI === n - 1 ? T.done : T.next;
+  $('#tNoL').textContent = T.no; $('#tFull').textContent = T.full;
+  $('#tFull').href = 'guide/' + (tourL === 'en' ? '' : tourL + '.html');
+  $$('#tLang button').forEach(b => b.classList.toggle('on', b.dataset.l === tourL));
+  const sel = $('#tMe'); if (sel) sel.onchange = () => { if (!sel.value) return; $('#viewAs').value = sel.value; $('#viewAs').onchange(); };
+}
+function openTour() { tourI = 0; $('#tNo').checked = !!localStorage.getItem('kutumb-tour-off'); renderTour(); $('#tour').classList.add('on'); $('#notice').classList.remove('on'); }
+function closeTour() {
+  if ($('#tNo').checked) localStorage.setItem('kutumb-tour-off', '1'); else localStorage.removeItem('kutumb-tour-off');
+  $('#tour').classList.remove('on'); showNotice();
+}
+const tourGo = d => { const n = TOUR[tourL].s.length; if (tourI + d >= n) return closeTour(); tourI = Math.max(0, tourI + d); renderTour(); };
+$('#tNext').onclick = () => tourGo(1); $('#tBack').onclick = () => tourGo(-1); $('#tClose').onclick = closeTour;
+$('#tour').onclick = e => { if (e.target.id === 'tour') closeTour(); };
+$('#tDots').onclick = e => { const i = e.target.dataset.i; if (i != null) { tourI = +i; renderTour(); } };
+$('#tLang').onclick = e => { const l = e.target.dataset.l; if (!l) return; tourL = l; localStorage.setItem('kutumb-guide-lang', l); renderTour(); };
+document.addEventListener('keydown', e => { if (!$('#tour').classList.contains('on') || e.target.tagName === 'SELECT') return; if (e.key === 'ArrowRight') tourGo(1); else if (e.key === 'ArrowLeft') tourGo(-1); else if (e.key === 'Escape') closeTour(); });
+{ let x0 = null; const b = $('#tour .mbox');
+  b.addEventListener('touchstart', e => { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
+  b.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 50) tourGo(dx < 0 ? 1 : -1); }, { passive: true }); }
+$('#btnGuide').onclick = e => { e.preventDefault(); openTour(); };
+if (!localStorage.getItem('kutumb-tour-off')) openTour();
 
 // boot
 (() => {
