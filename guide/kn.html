@@ -5,9 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ಕುಟುಂಬ ಬಳಸುವುದು ಹೇಗೆ — ಮಾರ್ಗದರ್ಶಿ</title>
 <link rel="stylesheet" href="guide.css">
+<script>try{var t=localStorage.getItem("kutumb-theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}</script>
+
 </head>
 <body>
-<header><h1>🌳 ಕುಟುಂಬ<span class="full"> · ಬಳಸುವ ವಿಧಾನ</span></h1><span class="sp"></span><nav class="lng"><a href="./" data-l="en">English</a><a href="hi.html" data-l="hi">हिंदी</a><a class="on" href="kn.html" data-l="kn">ಕನ್ನಡ</a></nav><a class="btn" href="../">ವೃಕ್ಷ ತೆರೆಯಿರಿ →</a></header>
+<header><h1>🌳 ಕುಟುಂಬ<span class="full"> · ಬಳಸುವ ವಿಧಾನ</span></h1><span class="sp"></span><button id="thm" class="thm" type="button" title="ಡಾರ್ಕ್ ಮೋಡ್">🌙</button><nav class="lng"><a href="./" data-l="en">English</a><a href="hi.html" data-l="hi">हिंदी</a><a class="on" href="kn.html" data-l="kn">ಕನ್ನಡ</a></nav><a class="btn" href="../">ವೃಕ್ಷ ತೆರೆಯಿರಿ →</a></header>
 
 <div class="wrap">
 <nav class="toc">
@@ -81,7 +83,7 @@
   <p>ಮೇಲಿನ ಪಟ್ಟಿಯ <span class="k">▭ Classic cards</span> ಪೆಟ್ಟಿಗೆಯಿಂದ ಜನರು ಹೇಗೆ ಕಾಣಬೇಕು ಎಂದು ಬದಲಿಸಿ:</p>
   <ul>
     <li><span class="k">▭ Classic cards</span> — ಚಿಕ್ಕ ಫೋಟೋ ಇರುವ ಸರಳ ಕಾರ್ಡ್‌ಗಳು.</li>
-    <li><span class="k">◉ Photo cards</span> — ದುಂಡನೆಯ ಫೋಟೋ, ಕೆಳಗೆ ಹೆಸರಿನ ಪಟ್ಟಿ: <b style="color:#2563eb">ಗಂಡಸರು ನೀಲಿ</b>, <b style="color:#db2777">ಹೆಂಗಸರು ಗುಲಾಬಿ</b>; ದಂಪತಿ ಅಕ್ಕಪಕ್ಕ, ಕೆಳಗೆ ಜೋಡಣೆ.</li>
+    <li><span class="k">◉ Photo cards</span> — ದುಂಡನೆಯ ಫೋಟೋ, ಕೆಳಗೆ ಹೆಸರಿನ ಪಟ್ಟಿ: <b style="color:var(--m)">ಗಂಡಸರು ನೀಲಿ</b>, <b style="color:var(--f)">ಹೆಂಗಸರು ಗುಲಾಬಿ</b>; ದಂಪತಿ ಅಕ್ಕಪಕ್ಕ, ಕೆಳಗೆ ಜೋಡಣೆ.</li>
     <li><span class="k">🎀 Ribbon cards</span> — ಕಮಾನಿನಂತಹ ಫೋಟೋ, ಬಣ್ಣದ ರಿಬ್ಬನ್ ಮೇಲೆ ಹೆಸರು, ಪ್ರತಿ ತಲೆಮಾರಿಗೆ ಒಂದು ಬಣ್ಣ.</li>
   </ul>
   <p><b>ಡಾರ್ಕ್ ಮೋಡ್:</b> ಮೇಲೆ <span class="k">🌙</span> ಒತ್ತಿ (ವಾಪಸ್‌ಗೆ <span class="k">☀️</span>). ಮೊದಲಿಗೆ ನಿಮ್ಮ ಫೋನ್‌ನಂತೆಯೇ ಇರುತ್ತದೆ. ಎರಡೂ ಆಯ್ಕೆಗಳು ನಿಮ್ಮ ಫೋನ್/ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲಿ ನೆನಪಿರುತ್ತವೆ.</p>
@@ -274,5 +276,6 @@
 </main>
 </div>
 <script>document.querySelectorAll(".lng a,a.lnk").forEach(a=>a.onclick=()=>{try{localStorage.setItem("kutumb-guide-lang",a.dataset.l)}catch(e){}})</script>
+<script>(function(){var b=document.getElementById("thm"),h=document.documentElement;function u(){var d=h.classList.contains("dark");b.textContent=d?"☀️":"🌙";b.title=d?'ಲೈಟ್ ಮೋಡ್':'ಡಾರ್ಕ್ ಮೋಡ್'}u();b.onclick=function(){var d=h.classList.toggle("dark");try{localStorage.setItem("kutumb-theme",d?"dark":"light")}catch(e){}u()};addEventListener("storage",function(e){if(e.key==="kutumb-theme"){h.classList.toggle("dark",e.newValue==="dark");u()}})})()</script>
 </body>
 </html>

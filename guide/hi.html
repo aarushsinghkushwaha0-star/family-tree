@@ -5,9 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>कुटुंब कैसे इस्तेमाल करें — गाइड</title>
 <link rel="stylesheet" href="guide.css">
+<script>try{var t=localStorage.getItem("kutumb-theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}</script>
+
 </head>
 <body>
-<header><h1>🌳 कुटुंब<span class="full"> · इस्तेमाल का तरीका</span></h1><span class="sp"></span><nav class="lng"><a href="./" data-l="en">English</a><a class="on" href="hi.html" data-l="hi">हिंदी</a><a href="kn.html" data-l="kn">ಕನ್ನಡ</a></nav><a class="btn" href="../">पेड़ खोलें →</a></header>
+<header><h1>🌳 कुटुंब<span class="full"> · इस्तेमाल का तरीका</span></h1><span class="sp"></span><button id="thm" class="thm" type="button" title="डार्क मोड">🌙</button><nav class="lng"><a href="./" data-l="en">English</a><a class="on" href="hi.html" data-l="hi">हिंदी</a><a href="kn.html" data-l="kn">ಕನ್ನಡ</a></nav><a class="btn" href="../">पेड़ खोलें →</a></header>
 
 <div class="wrap">
 <nav class="toc">
@@ -80,7 +82,7 @@
   <p>ऊपर की पट्टी में <span class="k">▭ Classic cards</span> वाले डिब्बे से बदलें कि लोग कैसे दिखें:</p>
   <ul>
     <li><span class="k">▭ Classic cards</span> — छोटी फ़ोटो वाले सादे कार्ड।</li>
-    <li><span class="k">◉ Photo cards</span> — गोल फ़ोटो और नीचे नाम की पट्टी: <b style="color:#2563eb">पुरुष नीले</b>, <b style="color:#db2777">महिलाएँ गुलाबी</b>; पति-पत्नी साथ-साथ, नीचे से जुड़े।</li>
+    <li><span class="k">◉ Photo cards</span> — गोल फ़ोटो और नीचे नाम की पट्टी: <b style="color:var(--m)">पुरुष नीले</b>, <b style="color:var(--f)">महिलाएँ गुलाबी</b>; पति-पत्नी साथ-साथ, नीचे से जुड़े।</li>
     <li><span class="k">🎀 Ribbon cards</span> — मेहराब जैसी फ़ोटो और रंगीन रिबन पर नाम, हर पीढ़ी का अलग रंग।</li>
   </ul>
   <p><b>डार्क मोड:</b> ऊपर <span class="k">🌙</span> दबाएँ (वापस के लिए <span class="k">☀️</span>)। शुरू में आपके फ़ोन जैसा ही रहता है। दोनों चुनाव आपके फ़ोन/कंप्यूटर पर याद रहते हैं।</p>
@@ -273,5 +275,6 @@
 </main>
 </div>
 <script>document.querySelectorAll(".lng a").forEach(a=>a.onclick=()=>{try{localStorage.setItem("kutumb-guide-lang",a.dataset.l)}catch(e){}})</script>
+<script>(function(){var b=document.getElementById("thm"),h=document.documentElement;function u(){var d=h.classList.contains("dark");b.textContent=d?"☀️":"🌙";b.title=d?'लाइट मोड':'डार्क मोड'}u();b.onclick=function(){var d=h.classList.toggle("dark");try{localStorage.setItem("kutumb-theme",d?"dark":"light")}catch(e){}u()};addEventListener("storage",function(e){if(e.key==="kutumb-theme"){h.classList.toggle("dark",e.newValue==="dark");u()}})})()</script>
 </body>
 </html>

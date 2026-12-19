@@ -2,7 +2,7 @@
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:70px}
 body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;color:var(--ink);background:var(--bg)}
-header{flex-wrap:wrap;position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:10px 20px}
+header{flex-wrap:wrap;position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:10px 20px}
 header h1{font-size:18px;margin:0}
 header .sp{flex:1}
 a{color:var(--acc)}
@@ -45,7 +45,7 @@ details{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin
 details summary{cursor:pointer;font-weight:600}
 @media (max-width:860px){
   .wrap{grid-template-columns:1fr;padding:14px 10px 60px;gap:0}
-  nav.toc{position:static;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:16px;columns:2;column-gap:8px}
+  nav.toc{position:static;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:16px;columns:2;column-gap:8px}
   nav.toc b{column-span:all}
   nav.toc a{break-inside:avoid;font-size:13px;line-height:1.35;padding:5px 8px}
   header h1 .full{display:none}
@@ -61,3 +61,14 @@ details summary{cursor:pointer;font-weight:600}
 .lng a.on{background:#fff;box-shadow:0 1px 3px rgba(20,30,60,.15);font-weight:600;color:var(--acc)}
 .review{font-size:14px;color:var(--mute)}
 @media (max-width:860px){header{gap:8px;padding:8px 10px}.lng a{padding:3px 7px;font-size:13px}}
+.thm{font:inherit;font-size:15px;line-height:1;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:9px;padding:6px 9px;cursor:pointer}.thm:hover{background:var(--acc2)}
+/* ---------- dark mode (same setting as the app: kutumb-theme) ---------- */
+.dark{color-scheme:dark;--bg:#0f1115;--panel:#171a21;--ink:#e6e8ee;--mute:#9aa3b5;--line:#2a2f3a;--acc:#8b85ff;--acc2:#24224a;--m:#6f9bff;--f:#f472a8}
+.dark .btn{color:#0f1115}
+.dark .k{background:#1f2330}
+.dark .pill{background:#252a35;color:#c9cfdb}
+.dark .lng a.on{background:var(--panel);box-shadow:0 1px 3px rgba(0,0,0,.5)}
+.dark figure img{border-color:#2f3542;box-shadow:0 2px 12px rgba(0,0,0,.4);filter:brightness(.93)}
+.dark .anno i,.dark ol.keyed li::before{box-shadow:0 0 0 3px #171a21,0 2px 6px rgba(0,0,0,.5)}
+.dark [style*="#3d8f89"]{color:#7cc4be!important}
+.dark [style*="#c0567f"]{color:#f08cb4!important;border-color:#7a3a55!important}
