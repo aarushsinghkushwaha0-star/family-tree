@@ -54,6 +54,23 @@ main{display:grid;grid-template-rows:auto 1fr 280px;overflow:hidden;min-width:0}
 .petc{cursor:pointer}.petc rect{fill:#fff8ec;stroke:#e8c98f}.petc:hover rect,.petc.sel rect{stroke:var(--acc);stroke-width:1.5}
 .petc text{font-size:11px;fill:var(--ink)}.petc text.em{font-size:12px}
 .node rect.bg{fill:#fff;stroke:#d9dde5}
+.node.ph .arch{stroke:#fff;stroke-width:3}.node.ph:hover .arch,.node.ph.sel .arch{stroke:var(--acc);stroke-width:3}.node.ph.me .arch{stroke:var(--acc);stroke-width:4}
+.node.ph .rb{filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.12))}.node.ph.sel .rb,.node.ph.me .rb{stroke:var(--acc);stroke-width:2}
+.node.ph text.nm{font-size:12.5px;font-weight:700;fill:#1f2b2a}.node.ph text.rl{font-size:11px;fill:#24413b;font-weight:600}.node.ph text.rs{font-size:11px;fill:#3e4a48}
+.node.ph text.ini{font-size:22px;font-weight:700}
+#profile{background:rgba(5,8,14,.72);backdrop-filter:blur(3px)}
+.pcard{position:relative;background:#161718;color:#e8e8e8;border:1px solid #2c2d30;border-radius:22px;width:min(400px,100%);max-height:92dvh;overflow:auto;padding:28px 26px 22px;box-shadow:0 30px 80px rgba(0,0,0,.6);text-align:center}
+.pclose{position:absolute;top:10px;right:12px;background:none;border:none;color:#9a9a9a;font-size:24px;line-height:1;padding:4px}.pclose:hover{color:#fff;background:none}
+.pph{width:180px;height:180px;margin:0 auto 18px;border-radius:20px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:56px;font-weight:700;color:#fff}
+.pph img{width:100%;height:100%;object-fit:cover}.pph.m{background:linear-gradient(145deg,#3b5bdb,#1e3a8a)}.pph.f{background:linear-gradient(145deg,#d6336c,#8a1c4a)}
+.pnm{margin:0;font-size:27px;font-weight:700;color:#fff;letter-spacing:-.01em;text-transform:none}
+.psub{margin-top:6px;color:#a5a5a5;font-size:15.5px}.pab{margin-top:6px;color:#c9c9c9;font-size:14.5px;font-style:italic}
+.prows{text-align:left;margin:20px 6px 18px;display:flex;flex-direction:column;gap:12px}
+.prow{display:flex;gap:14px;align-items:flex-start;color:#d6d6d6;font-size:15px;line-height:1.4}.prow svg{flex:0 0 auto;color:#bdbdbd;margin-top:-1px}
+.prow a{color:#8cc3bf;text-decoration:none}.prow a:hover{text-decoration:underline}.pdim{color:#8f8f8f}
+.pmean{font-size:12.5px;color:#8f8f8f;margin-left:36px}
+.pbtn{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;margin-top:10px;background:#1d1e20;border:1px solid #393a3e;border-radius:12px;color:#f2f2f2;font-size:16px;font-weight:600;padding:12px}
+.pbtn:hover{background:#26272a}.pbtn.acc{color:#8cc3bf}.pbtn svg{width:20px;height:20px}
 .node:hover rect.bg{stroke:var(--acc)}
 .node.sel rect.bg{stroke:var(--acc);stroke-width:2}
 .node.me rect.bg{fill:#f5f4ff;stroke:var(--acc);stroke-width:2.5}
@@ -292,7 +309,7 @@ body:not(.ro) .ro-only{display:none!important}
 
 <main>
   <div class="toolbar">
-    <span class="muted">Tree of</span><select id="treeRoot"></select><span class="muted">View as</span><select id="viewAs" class="people"></select><select id="lang" title="Language for relation names" style="width:auto"><option value="hi">हिंदी Hindi names</option><option value="kn">ಕನ್ನಡ Kannada names</option><option value="en">English names</option></select><span class="muted" id="treeCount"></span>
+    <span class="muted">Tree of</span><select id="treeRoot"></select><span class="muted">View as</span><select id="viewAs" class="people"></select><select id="lang" title="Language for relation names" style="width:auto"><option value="hi">हिंदी Hindi names</option><option value="kn">ಕನ್ನಡ Kannada names</option><option value="en">English names</option></select><select id="tStyle" title="Look of the tree" style="width:auto"><option value="classic">▭ Classic cards</option><option value="photo">🖼 Photo cards</option></select><span class="muted" id="treeCount"></span>
     <button class="sm" id="zIn">＋</button><button class="sm" id="zOut">－</button><button class="sm" id="zFit">Fit</button>
     <div class="lg"><span><i class="dot" style="background:var(--m)"></i>male</span><span><i class="dot" style="background:var(--f)"></i>female</span>
       <span style="color:#c0567f">── married</span><span style="color:#c0567f">- - divorced</span><span style="color:#c0567f">··· widowed</span></div>
@@ -356,6 +373,7 @@ body:not(.ro) .ro-only{display:none!important}
   <div class="tnav"><label class="tno"><input type="checkbox" id="tNo"><span id="tNoL"></span></label><span class="sp"></span><button id="tBack"></button><button class="pri" id="tNext"></button></div>
   <a class="tfull" id="tFull" href="guide/"></a>
 </div></div>
+<div class="modal" id="profile"><div class="pcard" role="dialog" aria-modal="true"><button class="pclose" id="pfClose" title="Close">×</button><div id="pfBody"></div></div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -468,11 +486,12 @@ function addPerson(name, g, by) {
   DB.people.insert(id, p); DB.names.insert(name.toLowerCase() + '\x01' + id, id);
   return id;
 }
-function updatePerson(id, { name, gender: g, by, bd }) {
+function updatePerson(id, { name, gender: g, by, bd, pl, ab }) {
   const p = P(id);
   if (name && name.trim() !== p.name) { DB.names.delete(p.name.toLowerCase() + '\x01' + id); p.name = name.trim(); DB.names.insert(p.name.toLowerCase() + '\x01' + id, id); }
   if (g) p.gender = g; p.by = by ? +by : null;
   if (bd !== undefined) { if (bd) p.bd = bd; else delete p.bd; }
+  for (const [k, v, max] of [['pl', pl, 80], ['ab', ab, 160]]) if (v !== undefined) { const t = (v || '').replace(/\s+/g, ' ').trim().slice(0, max); if (t) p[k] = t; else delete p[k]; }
 }
 // Birthday kept as "MM-DD" (day and month only; the year lives in p.by).
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -1111,14 +1130,14 @@ const canEdit = () => !PREVIEW && (!SHARED || IS_EDITOR);   // shared tree: appr
 function setCloud(state, msg) { const c = $('#cloud'); c.className = 'cloud ' + state; c.textContent = msg; }
 // A change = diff of the tree before and after; only changed rows are sent.
 function snap() { const d = exportData(); return { people: new Map(d.people.map(p => [p.id, JSON.stringify(p)])), edges: new Map(d.edges.map(e => [e.slice(0, 3).join('|'), e])) }; }
-const toRow = p => ({ id: p.id, name: p.name, gender: p.gender, birth_year: p.by ?? null, birth_md: p.bd ?? null, kind: p.kind ?? null, species: p.sp ?? null, photo: p.photo ?? null });
+const toRow = p => ({ id: p.id, name: p.name, gender: p.gender, birth_year: p.by ?? null, birth_md: p.bd ?? null, kind: p.kind ?? null, species: p.sp ?? null, place: p.pl ?? null, about: p.ab ?? null, photo: p.photo ?? null });
 async function fetchAll(table) {
   const out = [];
   for (let i = 0; ; i += 1000) { const { data, error } = await sb.from(table).select('*').range(i, i + 999); if (error) throw error; out.push(...data); if (data.length < 1000) return out; }
 }
 async function cloudLoad() {
   const [pp, ee] = await Promise.all([fetchAll('people'), fetchAll('edges')]);
-  importData({ people: pp.map(r => ({ id: r.id, name: r.name, gender: r.gender, by: r.birth_year, ...(r.birth_md ? { bd: r.birth_md } : {}), ...(r.kind ? { kind: r.kind, sp: r.species } : {}), ...(r.photo ? { photo: r.photo } : {}) })), edges: ee.map(r => [r.t, r.a, r.b, r.status]) });
+  importData({ people: pp.map(r => ({ id: r.id, name: r.name, gender: r.gender, by: r.birth_year, ...(r.birth_md ? { bd: r.birth_md } : {}), ...(r.kind ? { kind: r.kind, sp: r.species } : {}), ...(r.place ? { pl: r.place } : {}), ...(r.about ? { ab: r.about } : {}), ...(r.photo ? { photo: r.photo } : {}) })), edges: ee.map(r => [r.t, r.a, r.b, r.status]) });
   LOADED = true;
 }
 function cloudPush(before, after) {
@@ -1148,7 +1167,7 @@ function summarize(before, after, pUp, pDel, eUp, eDel) {
     const old = before.people.get(r.id);
     if (!old) { out.push('Added ' + r.name); continue; }
     const o = JSON.parse(old), n = JSON.parse(after.people.get(r.id));
-    const photoOnly = o.name === n.name && o.gender === n.gender && o.by === n.by && o.bd === n.bd && o.sp === n.sp;
+    const photoOnly = o.name === n.name && o.gender === n.gender && o.by === n.by && o.bd === n.bd && o.sp === n.sp && o.pl === n.pl && o.ab === n.ab;
     out.push((photoOnly ? (n.photo ? 'Photo: ' : 'Removed photo: ') : 'Edited ') + n.name);
   }
   for (const id of pDel) out.push('Removed ' + nm(before.people, id));
@@ -1190,7 +1209,7 @@ async function previewVersion(id) {
     (r.data || []).forEach(x => photos[x.hash] = x.data);
   }
   PREVIEW = id; $('#hiModal').classList.remove('on'); document.body.classList.add('preview');
-  importData({ people: data.data.people.map(p => ({ id: p.id, name: p.name, gender: p.gender, by: p.by, ...(p.bd ? { bd: p.bd } : {}), ...(p.kind ? { kind: p.kind, sp: p.sp } : {}), ...(p.ph && photos[p.ph] ? { photo: photos[p.ph] } : {}) })), edges: data.data.edges });
+  importData({ people: data.data.people.map(p => ({ id: p.id, name: p.name, gender: p.gender, by: p.by, ...(p.bd ? { bd: p.bd } : {}), ...(p.kind ? { kind: p.kind, sp: p.sp } : {}), ...(p.pl ? { pl: p.pl } : {}), ...(p.ab ? { ab: p.ab } : {}), ...(p.ph && photos[p.ph] ? { photo: photos[p.ph] } : {}) })), edges: data.data.edges });
   const when = new Date(data.updated_at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   $('#pvBar').innerHTML = `<span>Viewing version <b>#${id}</b> · ${when}</span>
     ${IS_OWNER ? '<button class="pri sm" id="pvRestore">Restore this version</button>' : ''}
@@ -1339,7 +1358,14 @@ function updateOtherParent() {
 /* ---------- tree layout: classic descendant chart ----------
    Starts at one top ancestor; each person is drawn with their spouse(s) as a unit,
    children hang from the couple they were born to, and each subtree is centred under its parents. */
-const CW = 204, CH = 60, GAP = 26, SGAP = 22, RH = 132, PAD = 44;
+let CW = 204, CH = 60, GAP = 26, SGAP = 22, RH = 132, PAD = 44, MY = 30, LX = 102;   // MY: marriage-line height, LX: where it meets a card
+// Two looks for the chart: compact "classic" cards, or "photo" cards (arched photo over a name ribbon).
+let STYLE = localStorage.getItem('kutumb-style') === 'photo' ? 'photo' : 'classic';
+function applyStyle() {
+  if (STYLE === 'photo') { CW = 136; CH = 128; GAP = 22; SGAP = 16; RH = 200; MY = 40; LX = 40; }
+  else { CW = 204; CH = 60; GAP = 26; SGAP = 22; RH = 132; MY = 30; LX = 102; }
+}
+applyStyle();
 let ROOT = null, VISIBLE = new Set();
 const maleFirst = (a, b) => (gender(a) === 'M' ? 0 : 1) - (gender(b) === 'M' ? 0 : 1);
 const byBirth = (a, b) => (P(a).by ?? 9999) - (P(b).by ?? 9999);
@@ -1488,7 +1514,7 @@ function masterLayout(choices) {
       const y = PAD + u.depth * RH;
       for (const g of u.groups) {
         const [i, j] = g.ps.map(q => u.members.indexOf(q));
-        if (g.ps.length === 2 && Math.abs(i - j) === 1) { g.sx = (X.get(g.ps[0]) + X.get(g.ps[1])) / 2; g.sy = y + CH / 2; }
+        if (g.ps.length === 2 && Math.abs(i - j) === 1) { g.sx = (X.get(g.ps[0]) + X.get(g.ps[1])) / 2; g.sy = y + MY; }
         else { g.sx = X.get(g.ps[0]); g.sy = y + CH; }
         const kx = g.kids.map(k => X.get(k.p)); g.lo = Math.min(g.sx, ...kx); g.hi = Math.max(g.sx, ...kx); g.y = y; gs.push(g);
       }
@@ -1530,12 +1556,12 @@ function renderTree() {
   for (let d = 0; d <= maxD; d++) bands += `<text x="12" y="${PAD + d * RH + CH / 2 + 4}" class="gen">${['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'][d] || d + 1}</text>`;
   const stroke = 'stroke="#a9b2c3" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"';
   for (const n of nodes) {
-    const y = Y.get(n.p), cy = y + CH / 2, pi = n.members.indexOf(n.p);
+    const y = Y.get(n.p), cy = y + MY, pi = n.members.indexOf(n.p);
     // marriage lines
     n.members.forEach((m, i) => {
       if (m === n.p) return;
       const st = n.status[m], dash = st === 'divorced' ? ' stroke-dasharray="7 6"' : st === 'widowed' ? ' stroke-dasharray="2 5"' : '';
-      if (Math.abs(i - pi) === 1) { const [a, b] = X.get(m) < X.get(n.p) ? [m, n.p] : [n.p, m]; lines += `<path d="M${X.get(a) + CW / 2} ${cy} H${X.get(b) - CW / 2}" stroke="#c0567f" stroke-width="2.2" fill="none"${dash}/>`; }
+      if (Math.abs(i - pi) === 1) { const [a, b] = X.get(m) < X.get(n.p) ? [m, n.p] : [n.p, m]; lines += `<path d="M${X.get(a) + LX} ${cy} H${X.get(b) - LX}" stroke="#c0567f" stroke-width="2.2" fill="none"${dash}/>`; }
       else { const x1 = X.get(n.p), x2 = X.get(m); lines += `<path d="M${x1} ${y} C${x1} ${y - 30} ${x2} ${y - 30} ${x2} ${y}" stroke="#c0567f" stroke-width="2" fill="none"${dash}/>`; }
     });
     // branches to children
@@ -1550,7 +1576,24 @@ function renderTree() {
     const xs = forest.map(t => X.get(t.p)), top = PAD - 22;
     lines += `<path d="M${Math.min(...xs)} ${top} H${Math.max(...xs)} ${xs.map(x => `M${x} ${top} V${PAD}`).join(' ')}" ${stroke} stroke-dasharray="4 4"/>`;
   }
-  for (const id of X.keys()) {
+  for (const id of X.keys()) if (STYLE === 'photo') {
+    const p = P(id), x = X.get(id) - CW / 2, y = Y.get(id), d = Math.round((y - PAD) / RH), [rb, rd] = RIBBON[d % RIBBON.length];
+    const relTxt = id === ME ? 'You' : rel.get(id) || (ME ? 'not connected' : '');
+    const yr = (nextBirthday(p)?.days === 0 ? ' 🎂' : '') + (p.by ? (relTxt ? ' · ' : 'b. ') + p.by : '');
+    const nm = fit(p.name, 12.5, 104, 700), sub = fit(relTxt + yr, 11, 104);
+    const inlaw = parentsOf(id).length && !parentsOf(id).some(q => VISIBLE.has(q));
+    nodesSvg += `<g class="node ph${id === SEL ? ' sel' : ''}${id === ME ? ' me' : ''}" data-id="${id}" transform="translate(${x},${y})">
+      <title>${esc(label(id))}${rel.get(id) ? ' — ' + esc(rel.get(id)) : ''}</title>
+      <path d="M0 66 H26 V106 H0 L8 86 Z" fill="${rb}"/><path d="M136 66 H110 V106 H136 L128 86 Z" fill="${rb}"/>
+      <path d="M16 76 L26 66 V76 Z" fill="${rd}"/><path d="M120 76 L110 66 V76 Z" fill="${rd}"/>
+      ${p.photo ? `<image href="${p.photo}" x="30" y="0" width="76" height="86" clip-path="url(#archClip)" preserveAspectRatio="xMidYMid slice"/>`
+        : `<path d="${ARCH}" fill="${p.gender === 'M' ? '#dfe7fb' : '#fbe3ec'}"/><text x="68" y="55" text-anchor="middle" class="ini" fill="${p.gender === 'M' ? '#2563eb' : '#db2777'}">${esc(initials(p.name))}</text>`}
+      <path class="arch" d="${ARCH}" fill="none"/>
+      <rect class="rb" x="16" y="76" width="104" height="48" fill="${rb}"/>
+      <text x="68" y="96" text-anchor="middle" class="nm">${esc(nm)}</text>
+      <text x="68" y="113" text-anchor="middle" class="${id !== ME && rel.get(id) ? 'rl' : 'rs'}">${esc(sub)}</text></g>`;
+    if (inlaw) nodesSvg += `<g class="jump" data-root="${topAncestor(id)}" transform="translate(${x + CW - 26},${y + 4})"><title>Show ${esc(p.name)}'s own family tree</title><rect width="24" height="20" rx="10"/><text x="12" y="14" text-anchor="middle">↑</text></g>`;
+  } else {
     const p = P(id), x = X.get(id) - CW / 2, y = Y.get(id), col = p.gender === 'M' ? 'var(--m)' : 'var(--f)';
     const TW = CW - 60 - 10, relTxt = id === ME ? 'You' : rel.get(id) || (ME ? 'not connected' : '');
     const yr = (nextBirthday(p)?.days === 0 ? ' 🎂' : '') + (p.by ? (relTxt ? ' · ' : 'b. ') + p.by : ''), isRel = !!(ME && rel.get(id) && id !== ME);
@@ -1585,11 +1628,14 @@ function renderTree() {
   }
   if (ZOOM == null) ZOOM = Math.max(.8, Math.min(1, (wrap.clientWidth - 10) / L.W));
   wrap.dataset.w = L.W; wrap.dataset.h = L.H;
-  wrap.innerHTML = `<svg width="${L.W * ZOOM}" height="${L.H * ZOOM}" viewBox="0 0 ${L.W} ${L.H}"><defs><clipPath id="avClip"><circle cx="30" cy="30" r="21"/></clipPath></defs>${bands}${lines}${nodesSvg}</svg>`;
-  wrap.querySelectorAll('.node,.petc').forEach(n => n.onclick = () => { SEL = n.dataset.id; renderDetail(); renderTree(); });
+  wrap.innerHTML = `<svg width="${L.W * ZOOM}" height="${L.H * ZOOM}" viewBox="0 0 ${L.W} ${L.H}"><defs><clipPath id="avClip"><circle cx="30" cy="30" r="21"/></clipPath><clipPath id="archClip"><path d="${ARCH}"/></clipPath></defs>${bands}${lines}${nodesSvg}</svg>`;
+  wrap.querySelectorAll('.node,.petc').forEach(n => n.onclick = () => { SEL = n.dataset.id; renderDetail(); renderTree(); if (!isPet(SEL)) openProfile(SEL); });
   wrap.querySelectorAll('.jump').forEach(j => j.onclick = e => { e.stopPropagation(); showTreeOf(j.dataset.root); });
   if (!renderTree.centered && ME && VISIBLE.has(ME)) { renderTree.centered = true; wrap.querySelector('.node.me')?.scrollIntoView({ block: 'center', inline: 'center' }); }
 }
+// Ribbon colours per generation (fill, fold) for photo cards.
+const RIBBON = [['#a8d8c4', '#5e9c86'], ['#f5c6a5', '#c28a63'], ['#c3cdf3', '#7f8fc9'], ['#f2da92', '#b89a45'], ['#ecbdd5', '#b07595'], ['#acd8ec', '#5f9bb6']];
+const ARCH = 'M30 86 V38 A38 38 0 0 1 106 38 V86 Z';
 function showTreeOf(root, focus) {
   ROOT = root; renderTree();
   const el = document.querySelector(`.node[data-id="${focus || root}"]`);
@@ -1620,7 +1666,9 @@ function renderDetail() {
     <input id="dName" class="ed" value="${esc(p.name)}">
     <div class="row mt ed"><select id="dGender"><option value="M">Male</option><option value="F">Female</option></select><input id="dYear" type="number" placeholder="Birth year" value="${p.by ?? ''}"></div>
     <div class="row mt ed bd-row"><span class="muted" style="flex:0 0 auto;align-self:center">Birthday</span>${bdSelects('d', p.bd)}</div>
-    <div class="row mt"><button class="pri ed" id="dSave">Save</button><button id="dMe">View as</button><button class="danger ed" id="dDel">Delete</button></div>
+    <input id="dPlace" class="ed mt" maxlength="80" placeholder="Lives in (e.g. Patna, Bihar)" value="${esc(p.pl || '')}">
+    <input id="dAbout" class="ed mt" maxlength="160" placeholder="About (e.g. Retired teacher, loves gardening)" value="${esc(p.ab || '')}">
+    <div class="row mt"><button class="pri ed" id="dSave">Save</button><button id="dProf">Profile</button><button id="dMe">View as</button><button class="danger ed" id="dDel">Delete</button></div>
     <button class="mt ed" id="dAddRel" style="width:100%">＋ Add a relative of ${esc(p.name.split(' ')[0])}</button>
     ${parentHint(SEL)}
     <div class="rel-list mt">
@@ -1640,13 +1688,65 @@ function renderDetail() {
   $('#dClose').onclick = () => { SEL = null; renderDetail(); renderTree(); };
   $('#dAddPet').onclick = () => { $('#ptOwn').value = SEL; setView('tools'); $('#petCard').scrollIntoView({ block: 'start' }); $('#ptName').focus(); };
   $('#dAddRel').onclick = () => { setView('tools'); $('#addCard').scrollIntoView({ block: 'start' }); $('#apName').focus(); };
-  $('#dSave').onclick = () => act(() => updatePerson(SEL, { name: $('#dName').value, gender: $('#dGender').value, by: $('#dYear').value, bd: makeBd($('#dD').value, $('#dM').value) }));
+  $('#dSave').onclick = () => act(() => updatePerson(SEL, { name: $('#dName').value, gender: $('#dGender').value, by: $('#dYear').value, bd: makeBd($('#dD').value, $('#dM').value), pl: $('#dPlace').value, ab: $('#dAbout').value }));
+  $('#dProf').onclick = () => openProfile(SEL);
   $('#dMe').onclick = () => { ME = SEL; save(); renderAll(); };
   $('#dDel').onclick = () => { if (confirm('Delete ' + p.name + ' and all their links?')) act(() => { deletePerson(SEL); if (ME === SEL) ME = allIds()[0] || null; SEL = null; }); };
   box.querySelectorAll('[data-un]').forEach(b => b.onclick = () => act(() => { const [t, a, c] = b.dataset.un.split('|'); unlink(t, a, c); }));
   box.querySelectorAll('[data-st]').forEach(s => s.onchange = () => act(() => linkSpouse(SEL, s.dataset.st, s.value)));
   $('#apOf').value = SEL; updateOtherParent();
 }
+
+/* ---------- profile card ---------- */
+const ICON = {
+  cake: '<path d="M4 21h16M5 21v-6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v6M5 17c1.5 1 3 1 4.5 0s3-1 4.5 0 3 1 5 0M12 13V9M12 5.5c.8 0 1.2-.7 1.2-1.3S12 2 12 2s-1.2 1.6-1.2 2.2.4 1.3 1.2 1.3z"/>',
+  home: '<path d="M3 11l9-7 9 7M5 9.5V20h5v-6h4v6h5V9.5"/>',
+  heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.8a3.2 3.2 0 0 1 0 6.4M18 14c2 .7 3 2.8 3 6"/>',
+  child: '<circle cx="12" cy="6" r="2.6"/><path d="M8 21l1-7-3-2M16 21l-1-7 3-2M9 14h6M9.5 10.5h5"/>',
+  sib: '<circle cx="8" cy="7" r="2.6"/><circle cx="16" cy="7" r="2.6"/><path d="M3.5 20c0-3 2-5 4.5-5s4.5 2 4.5 5M11.5 20c0-3 2-5 4.5-5s4.5 2 4.5 5"/>',
+  paw: '<circle cx="6" cy="10" r="1.8"/><circle cx="10" cy="6" r="1.8"/><circle cx="14" cy="6" r="1.8"/><circle cx="18" cy="10" r="1.8"/><path d="M12 11c-3 0-5.5 4-5.5 6.2 0 1.8 1.5 2.8 3 2.3 1.2-.4 1.8-.6 2.5-.6s1.3.2 2.5.6c1.5.5 3-.5 3-2.3C17.5 15 15 11 12 11z"/>',
+  tree: '<path d="M12 21v-6M12 15l-4-3M12 13l4-3"/><circle cx="12" cy="7" r="4"/><circle cx="6.5" cy="12" r="2.5"/><circle cx="17.5" cy="11" r="2.5"/>',
+  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>',
+};
+const ico = k => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
+let PROF = null;
+function openProfile(id) {
+  if (!id || !P(id) || isPet(id)) return;
+  PROF = id; const p = P(id), r = ME && P(ME) && id !== ME ? relate(ME, id) : null;
+  const ppl = ids => ids.map(q => `<a href="#" data-pf="${q}">${esc(P(q).name)}</a>`).join(', ');
+  const nb = nextBirthday(p), age = p.by ? (nb ? nb.age - (nb.days === 0 ? 0 : 1) : new Date().getFullYear() - p.by) : null;
+  const sub = [id === ME ? 'You' : r ? r.term : '', age != null && age >= 0 && age < 130 ? (p.bd || age > 0 ? age + ' yrs' : '') : ''].filter(Boolean).join(' · ');
+  const born = fmtBorn(p), sp = spousesOf(id), par = parentsOf(id), kids = childrenOf(id).slice().sort(byBirth), sib = siblingsOf(id).slice().sort(byBirth), pets = petsOf(id);
+  const row = (k, html) => `<div class="prow">${ico(k)}<span>${html}</span></div>`;
+  $('#pfBody').innerHTML = `
+    <div class="pph ${p.gender === 'M' ? 'm' : 'f'}">${p.photo ? `<img src="${p.photo}" alt="">` : `<span>${esc(initials(p.name))}</span>`}</div>
+    <h2 class="pnm">${esc(p.name)}</h2>
+    ${sub ? `<div class="psub">${esc(sub)}</div>` : ''}${p.ab ? `<div class="pab">${esc(p.ab)}</div>` : ''}
+    <div class="prows">
+      ${born ? row('cake', 'Born ' + esc(born) + (nb ? ` <span class="pdim">· ${nb.days === 0 ? 'birthday today 🎂' : 'birthday in ' + nb.days + ' day' + (nb.days > 1 ? 's' : '')}</span>` : '')) : ''}
+      ${p.pl ? row('home', esc(p.pl)) : ''}
+      ${sp.length ? row('heart', sp.map(x => `<a href="#" data-pf="${x.id}">${esc(P(x.id).name)}</a>${x.status !== 'married' ? ` <span class="pdim">(${x.status})</span>` : ''}`).join(', ')) : ''}
+      ${par.length ? row('users', '<span class="pdim">Parents:</span> ' + ppl(par)) : ''}
+      ${sib.length ? row('sib', '<span class="pdim">' + (sib.length > 1 ? 'Siblings' : 'Sibling') + ':</span> ' + ppl(sib)) : ''}
+      ${kids.length ? row('child', '<span class="pdim">Children:</span> ' + ppl(kids)) : ''}
+      ${pets.length ? row('paw', pets.map(q => petIcon(q) + ' ' + esc(P(q).name)).join(', ')) : ''}
+      ${r ? `<div class="pmean">${esc(r.en)}${r.hint ? ' · ' + esc(r.hint) : ''}</div>` : ''}
+    </div>
+    <button class="pbtn acc" id="pfTree">${ico('tree')}Open family tree</button>
+    ${id !== ME ? `<button class="pbtn" id="pfMe">${ico('eye')}View the tree as ${esc(p.name.split(' ')[0])}</button>` : ''}
+    ${canEdit() ? `<button class="pbtn" id="pfEdit">${ico('edit')}Edit details</button>` : ''}`;
+  $('#profile').classList.add('on');
+  $('#pfBody').querySelectorAll('[data-pf]').forEach(a => a.onclick = e => { e.preventDefault(); SEL = a.dataset.pf; renderDetail(); renderTree(); openProfile(a.dataset.pf); });
+  $('#pfTree').onclick = () => { closeProfile(); SEL = id; setView('tree'); renderDetail(); showTreeOf(parentsOf(id).length ? topAncestor(id) : rootHead(id), id); };
+  if ($('#pfMe')) $('#pfMe').onclick = () => { closeProfile(); ME = id; save(); renderAll(); toast('Showing everyone as related to ' + p.name); };
+  if ($('#pfEdit')) $('#pfEdit').onclick = () => { closeProfile(); SEL = id; renderDetail(); renderTree(); if (matchMedia('(max-width: 900px)').matches) setView('tree'); $('#detail').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+}
+function closeProfile() { $('#profile').classList.remove('on'); PROF = null; }
+$('#pfClose').onclick = closeProfile;
+$('#profile').onclick = e => { if (e.target.id === 'profile') closeProfile(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && PROF) closeProfile(); });
 
 /* ---------- results ---------- */
 function renderPetDetail(box) {
@@ -1890,6 +1990,8 @@ $('#lnGo').onclick = () => { let wed = null; act(() => {
 $('#askGo').onclick = () => { const a = $('#askA').value, b = $('#askB').value; if (a && b) $('#askOut').innerHTML = relCard(a, b) + (a !== b ? `<div class="muted mt">Reverse: ${esc(P(a).name)} is ${esc(P(b).name)}'s <b>${esc(relate(b, a)?.term || '—')}</b></div>` : ''); };
 $('#fdQ').oninput = doFind; $('#fdA').onchange = doFind;
 $('#viewAs').onchange = () => { ME = $('#viewAs').value; save(); if (!VISIBLE.has(ME)) ROOT = topAncestor(ME); renderTree(); renderTab(); };
+$('#tStyle').value = STYLE;
+$('#tStyle').onchange = () => { STYLE = $('#tStyle').value; localStorage.setItem('kutumb-style', STYLE); applyStyle(); ZOOM = null; renderTree(); };
 $('#lang').value = LANG;
 $('#lang').onchange = () => { LANG = $('#lang').value; localStorage.setItem('kutumb-lang', LANG); renderAll(); if ($('#askOut').innerHTML) $('#askGo').click(); };
 $('#treeRoot').onchange = () => { ROOT = $('#treeRoot').value; renderTree(); $('#treeWrap').scrollTo(0, 0); };
@@ -1988,7 +2090,7 @@ const TOUR = {
   en: { back: 'Back', next: 'Next', done: 'Start exploring', no: "Don't show this again", full: 'Read the full guide →', of: (a, b) => `${a} of ${b}`, me: '— pick your name —', s: [
     ['🌳', 'Welcome to Kutumb', '<p>Our family tree, for everyone in the family to look at.</p><p>It also tells you what to call each relative — <i>Chacha, Bua, Bhabhi, Saddu, Fufa…</i></p>'],
     ['🙋', 'First, choose yourself', '<p>Pick your name in <span class="k">View as</span>. Every card then shows what that person is <b>to you</b>.</p>', 'me'],
-    ['👆', 'Tap a card', '<p>Tap anyone to see their details, parents, spouse, children and birthday.</p><p>Drag to move, pinch or <span class="k">＋</span> <span class="k">－</span> to zoom, <span class="k">Fit</span> to see everything. Or type a name in <span class="k">Search people</span>.</p>'],
+    ['👆', 'Tap a card', '<p>Tap anyone to open their <b>profile</b>: photo, birthday, where they live, spouse, parents and children. Like photos? Switch <span class="k">▭ Classic cards</span> to <span class="k">🖼 Photo cards</span>.</p><p>Drag to move, pinch or <span class="k">＋</span> <span class="k">－</span> to zoom, <span class="k">Fit</span> to see everything. Or type a name in <span class="k">Search people</span>.</p>'],
     ['🌿', 'Other branches', '<p><span class="k">Tree of</span> picks whose family is shown — father’s side, mother’s side, in-laws.</p><p><span class="k">★ Everyone</span> shows the whole family. The <span class="k">↑ family</span> tag on a card opens that person’s own parents’ tree.</p>'],
     ['❓', 'Ask a relation', '<p><b>Ask: what is B to A?</b> — pick two people, get the word (e.g. <i>Chachiya Sasur</i>) and its meaning.</p><p><b>Find by relation name</b> — type <i>chachi</i> or <i>saddu</i> and see who it is. On a phone these are in <span class="k">＋ Add &amp; ask</span>.</p>'],
     ['🗣️', 'Your words, your language', '<p>Say <i>Kaka</i> instead of <i>Chacha</i>? Tap a synonym, or <span class="k">✎ Type my own</span>. It changes everywhere, on your device.</p><p>Want a new word for any relation? <b>Dictionary → ➕ Define your own relation word</b>. Prefer English or Kannada? Change <span class="k">हिंदी Hindi names</span> to <span class="k">English names</span> or <span class="k">ಕನ್ನಡ Kannada names</span>.</p>'],
@@ -1997,7 +2099,7 @@ const TOUR = {
   hi: { back: 'पीछे', next: 'आगे', done: 'शुरू करें', no: 'यह दोबारा न दिखाएँ', full: 'पूरी गाइड पढ़ें →', of: (a, b) => `${b} में से ${a}`, me: '— अपना नाम चुनें —', s: [
     ['🌳', 'कुटुंब में स्वागत है', '<p>हमारे परिवार का पेड़ — परिवार के हर सदस्य के देखने के लिए।</p><p>यह यह भी बताता है कि किस रिश्तेदार को क्या कहते हैं — <i>चाचा, बुआ, भाभी, साढ़ू, फूफा…</i></p>'],
     ['🙋', 'पहले, अपना नाम चुनें', '<p><span class="k">View as</span> में अपना नाम चुनें। फिर हर कार्ड पर दिखेगा कि वह व्यक्ति <b>आपका</b> क्या लगता है।</p>', 'me'],
-    ['👆', 'कार्ड पर टैप करें', '<p>किसी पर भी टैप करें — उनकी जानकारी, माता-पिता, पति/पत्नी, बच्चे और जन्मदिन दिखेंगे।</p><p>सरकाने के लिए खींचें, ज़ूम के लिए पिंच या <span class="k">＋</span> <span class="k">－</span>, सब देखने के लिए <span class="k">Fit</span>। या <span class="k">Search people</span> में नाम लिखें।</p>'],
+    ['👆', 'कार्ड पर टैप करें', '<p>किसी पर भी टैप करें — उनकी <b>प्रोफ़ाइल</b> खुलेगी: फ़ोटो, जन्मदिन, कहाँ रहते हैं, पति/पत्नी, माता-पिता, बच्चे। फ़ोटो वाला रूप चाहिए? <span class="k">▭ Classic cards</span> को <span class="k">🖼 Photo cards</span> पर करें।</p><p>सरकाने के लिए खींचें, ज़ूम के लिए पिंच या <span class="k">＋</span> <span class="k">－</span>, सब देखने के लिए <span class="k">Fit</span>। या <span class="k">Search people</span> में नाम लिखें।</p>'],
     ['🌿', 'दूसरी शाखाएँ', '<p><span class="k">Tree of</span> से चुनें किसका परिवार दिखे — पिता की तरफ़, ननिहाल, ससुराल।</p><p><span class="k">★ Everyone</span> पूरा परिवार दिखाता है। कार्ड पर <span class="k">↑ family</span> उस व्यक्ति के अपने माता-पिता का पेड़ खोलता है।</p>'],
     ['❓', 'रिश्ता पूछें', '<p><b>Ask: what is B to A?</b> — दो लोग चुनें, रिश्ते का नाम (जैसे <i>चचिया ससुर</i>) और मतलब पाएँ।</p><p><b>Find by relation name</b> — <i>chachi</i> या <i>saddu</i> लिखें और देखें कौन है। फ़ोन पर ये <span class="k">＋ Add &amp; ask</span> में हैं।</p>'],
     ['🗣️', 'अपने शब्द, अपनी भाषा', '<p><i>चाचा</i> की जगह <i>काका</i> कहते हैं? कोई दूसरा नाम टैप करें, या <span class="k">✎ Type my own</span>। आपके फ़ोन पर हर जगह बदल जाएगा।</p><p>किसी रिश्ते के लिए नया शब्द? <b>Dictionary → ➕ Define your own relation word</b>। अंग्रेज़ी या कन्नड़ चाहिए? <span class="k">हिंदी Hindi names</span> को <span class="k">English names</span> या <span class="k">ಕನ್ನಡ Kannada names</span> पर करें।</p>'],
@@ -2006,7 +2108,7 @@ const TOUR = {
   kn: { back: 'ಹಿಂದೆ', next: 'ಮುಂದೆ', done: 'ಶುರು ಮಾಡಿ', no: 'ಇದನ್ನು ಮತ್ತೆ ತೋರಿಸಬೇಡ', full: 'ಪೂರ್ಣ ಮಾರ್ಗದರ್ಶಿ ಓದಿ →', of: (a, b) => `${b} ರಲ್ಲಿ ${a}`, me: '— ನಿಮ್ಮ ಹೆಸರು ಆರಿಸಿ —', s: [
     ['🌳', 'ಕುಟುಂಬಕ್ಕೆ ಸ್ವಾಗತ', '<p>ನಮ್ಮ ಮನೆತನದ ವಂಶವೃಕ್ಷ — ಕುಟುಂಬದ ಎಲ್ಲರೂ ನೋಡಲು.</p><p>ಯಾವ ಸಂಬಂಧಿಕರನ್ನು ಏನೆಂದು ಕರೆಯಬೇಕು ಎಂದೂ ಹೇಳುತ್ತದೆ — <i>ಚಿಕ್ಕಪ್ಪ, ದೊಡ್ಡಪ್ಪ, ಅತ್ತೆ, ಮಾವ, ಭಾವ…</i></p>'],
     ['🙋', 'ಮೊದಲು, ನಿಮ್ಮನ್ನು ಆರಿಸಿ', '<p><span class="k">View as</span> ನಲ್ಲಿ ನಿಮ್ಮ ಹೆಸರು ಆರಿಸಿ. ಆಗ ಪ್ರತಿ ಕಾರ್ಡ್ ಮೇಲೆ ಆ ವ್ಯಕ್ತಿ <b>ನಿಮಗೆ</b> ಏನಾಗಬೇಕು ಎಂದು ಕಾಣುತ್ತದೆ.</p><p>ಕನ್ನಡ ಪದಗಳಿಗೆ ಮೇಲೆ <span class="k">ಕನ್ನಡ Kannada names</span> ಆರಿಸಿ.</p>', 'me'],
-    ['👆', 'ಕಾರ್ಡ್ ಟ್ಯಾಪ್ ಮಾಡಿ', '<p>ಯಾರ ಮೇಲಾದರೂ ಟ್ಯಾಪ್ ಮಾಡಿ — ಅವರ ವಿವರ, ತಂದೆ-ತಾಯಿ, ಗಂಡ/ಹೆಂಡತಿ, ಮಕ್ಕಳು, ಹುಟ್ಟುಹಬ್ಬ ಕಾಣುತ್ತದೆ.</p><p>ಸರಿಸಲು ಎಳೆಯಿರಿ, ಝೂಮ್‌ಗೆ ಪಿಂಚ್ ಅಥವಾ <span class="k">＋</span> <span class="k">－</span>, ಎಲ್ಲ ನೋಡಲು <span class="k">Fit</span>. ಅಥವಾ <span class="k">Search people</span> ನಲ್ಲಿ ಹೆಸರು ಟೈಪ್ ಮಾಡಿ.</p>'],
+    ['👆', 'ಕಾರ್ಡ್ ಟ್ಯಾಪ್ ಮಾಡಿ', '<p>ಯಾರ ಮೇಲಾದರೂ ಟ್ಯಾಪ್ ಮಾಡಿ — ಅವರ <b>ಪ್ರೊಫೈಲ್</b> ತೆರೆಯುತ್ತದೆ: ಫೋಟೋ, ಹುಟ್ಟುಹಬ್ಬ, ಎಲ್ಲಿ ವಾಸ, ಗಂಡ/ಹೆಂಡತಿ, ತಂದೆ-ತಾಯಿ, ಮಕ್ಕಳು. ಫೋಟೋ ರೂಪ ಬೇಕೇ? <span class="k">▭ Classic cards</span> ಅನ್ನು <span class="k">🖼 Photo cards</span> ಗೆ ಬದಲಿಸಿ.</p><p>ಸರಿಸಲು ಎಳೆಯಿರಿ, ಝೂಮ್‌ಗೆ ಪಿಂಚ್ ಅಥವಾ <span class="k">＋</span> <span class="k">－</span>, ಎಲ್ಲ ನೋಡಲು <span class="k">Fit</span>. ಅಥವಾ <span class="k">Search people</span> ನಲ್ಲಿ ಹೆಸರು ಟೈಪ್ ಮಾಡಿ.</p>'],
     ['🌿', 'ಇತರ ಶಾಖೆಗಳು', '<p><span class="k">Tree of</span> ನಿಂದ ಯಾರ ಕುಟುಂಬ ಕಾಣಬೇಕು ಎಂದು ಆರಿಸಿ — ಅಪ್ಪನ ಕಡೆ, ಅಮ್ಮನ ಕಡೆ, ಹೆಂಡತಿಯ ಕಡೆ.</p><p><span class="k">★ Everyone</span> ಇಡೀ ಕುಟುಂಬ ತೋರಿಸುತ್ತದೆ. ಕಾರ್ಡ್‌ನ <span class="k">↑ family</span> ಆ ವ್ಯಕ್ತಿಯ ತಂದೆ-ತಾಯಿಯ ವೃಕ್ಷ ತೆರೆಯುತ್ತದೆ.</p>'],
     ['❓', 'ಸಂಬಂಧ ಕೇಳಿ', '<p><b>Ask: what is B to A?</b> — ಇಬ್ಬರನ್ನು ಆರಿಸಿ, ಸಂಬಂಧದ ಪದ (ಉದಾ. <i>ಮಾವನ ತಮ್ಮ</i>) ಮತ್ತು ಅರ್ಥ ಪಡೆಯಿರಿ.</p><p><b>Find by relation name</b> — <i>chikkamma</i> ಅಥವಾ <i>maava</i> ಟೈಪ್ ಮಾಡಿ ಯಾರು ಎಂದು ನೋಡಿ. ಫೋನ್‌ನಲ್ಲಿ ಇವು <span class="k">＋ Add &amp; ask</span> ನಲ್ಲಿವೆ.</p>'],
     ['🗣️', 'ನಿಮ್ಮ ಪದಗಳು, ನಿಮ್ಮ ಭಾಷೆ', '<p><i>ಅಪ್ಪ</i> ಬದಲು <i>ಅಪ್ಪಾಜಿ</i> ಎನ್ನುತ್ತೀರಾ? ಸಮಾನಾರ್ಥಕ ಪದ ಟ್ಯಾಪ್ ಮಾಡಿ, ಅಥವಾ <span class="k">✎ Type my own</span>. ನಿಮ್ಮ ಫೋನ್‌ನಲ್ಲಿ ಎಲ್ಲ ಕಡೆ ಬದಲಾಗುತ್ತದೆ.</p><p>ಯಾವುದೇ ಸಂಬಂಧಕ್ಕೆ ಹೊಸ ಪದ? <b>Dictionary → ➕ Define your own relation word</b>. ಭಾಷೆ: <span class="k">ಕನ್ನಡ Kannada names</span>, <span class="k">हिंदी Hindi names</span> ಅಥವಾ <span class="k">English names</span>.</p>'],
