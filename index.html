@@ -98,6 +98,7 @@ body.shared .cloud{display:inline-block}
 .cloud.ok{background:#e7f8f0;color:#047857}.cloud.busy{background:#fff7e6;color:#b45309}.cloud.bad{background:#fdecec;color:#b91c1c}
 #who{font-size:12px;color:var(--mute);white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis}
 body:not(.shared) .shared-only{display:none!important}
+a.hbtn{display:inline-flex;align-items:center;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:14px;background:#fff;white-space:nowrap}a.hbtn:hover{background:var(--acc2)}
 body:not(.owner) .owner-only{display:none!important}
 #pvBar{display:none;position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:45;background:#1c2230;color:#fff;border-radius:12px;padding:8px 10px 8px 14px;box-shadow:0 8px 24px rgba(0,0,0,.2);align-items:center;gap:10px;flex-wrap:wrap;max-width:calc(100vw - 24px)}
 body.preview #pvBar{display:flex}
@@ -184,7 +185,7 @@ body:not(.ro) .ro-only{display:none!important}
   <span class="sp"></span>
   <div class="search"><input id="q" placeholder="Search people…" autocomplete="off"><div class="dd" id="qdd"></div></div>
   <span class="cloud" id="cloud"></span><span id="who"></span>
-  <div class="hbtns"><button id="btnHistory" class="shared-only">🕘 History</button><button id="btnEditors" class="owner-only">👥 Editors<span class="badge" id="reqBadge"></span></button><button id="btnAuth" class="shared-only sm">Sign in</button><button id="btnSample" class="local-only">Load sample family</button>
+  <div class="hbtns"><a href="guide/" id="btnGuide" class="hbtn" title="How to use Kutumb">❓ Guide</a><button id="btnHistory" class="shared-only">🕘 History</button><button id="btnEditors" class="owner-only">👥 Editors<span class="badge" id="reqBadge"></span></button><button id="btnAuth" class="shared-only sm">Sign in</button><button id="btnSample" class="local-only">Load sample family</button>
   <button id="btnExport">Export</button>
   <button id="btnImport" class="ed">Import</button>
   <button id="btnClear" class="danger local-only">Clear</button></div>
