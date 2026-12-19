@@ -55,6 +55,8 @@ main{display:grid;grid-template-rows:auto 1fr 280px;overflow:hidden;min-width:0}
 .petc{cursor:pointer}.petc rect{fill:#fff8ec;stroke:#e8c98f}.petc:hover rect,.petc.sel rect{stroke:var(--acc);stroke-width:1.5}
 .petc text{font-size:11px;fill:var(--ink)}.petc text.em{font-size:12px}
 .node rect.bg{fill:#fff;stroke:#d9dde5}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin-top:8px;cursor:pointer}.chk input{width:auto;margin:0;accent-color:var(--acc)}
+.rsel{width:auto;display:inline-block;padding:1px 4px;font-size:12px;border-radius:6px;vertical-align:baseline}.rsel:disabled{border-color:transparent;background:none;appearance:none;padding:0;color:inherit;opacity:1}
 .node.pc .ring{stroke:#fff;stroke-width:3}.node.pc:hover .ring,.node.pc.sel .ring{stroke:var(--acc);stroke-width:3.5}.node.pc.me .ring{stroke:var(--acc);stroke-width:4.5}
 .node.pc .lab{filter:drop-shadow(0 1px 2px rgba(0,0,0,.18))}.node.pc.me .lab,.node.pc.sel .lab{stroke:var(--acc);stroke-width:2}
 .tint.m{fill:#dfe8ff}.tint.f{fill:#fde3ee}.node text.ini.m{fill:#2563eb}.node text.ini.f{fill:#db2777}.lab.m{fill:#2563eb}.lab.f{fill:#db2777}
@@ -279,7 +281,10 @@ body:not(.ro) .ro-only{display:none!important}
 
   <div class="card" id="addCard">
     <h3>Add person</h3>
+    <label>Who</label><select id="apWho"><option value="">＋ A new person</option></select>
+    <div id="apNew">
     <label>Name</label><input id="apName" placeholder="e.g. Ramesh Singh">
+    <label class="chk"><input type="checkbox" id="apLate"> Late — show “Lt.” before the name</label>
     <div class="row">
       <div><label>Gender</label><select id="apGender"><option value="M">Male</option><option value="F">Female</option></select></div>
       <div><label>Birth year</label><input id="apYear" type="number" placeholder="optional"></div>
@@ -289,6 +294,7 @@ body:not(.ro) .ro-only{display:none!important}
     <label>Photo (optional)</label>
     <div class="photo-pick"><span class="av-ph" id="apPrev">?</span><button id="apPhotoBtn" type="button">Choose photo</button><button id="apPhotoClr" type="button" class="sm" style="display:none">Remove</button></div>
     <input type="file" id="apPhoto" accept="image/*" hidden>
+    </div>
     <div class="row">
       <div><label>is the</label><select id="apRel">
         <option value="">— no relation —</option><option>father</option><option>mother</option><option>son</option><option>daughter</option>
@@ -526,8 +532,9 @@ function addPerson(name, g, by) {
   DB.people.insert(id, p); DB.names.insert(name.toLowerCase() + '\x01' + id, id);
   return id;
 }
-function updatePerson(id, { name, gender: g, by, bd, pl, ab }) {
+function updatePerson(id, { name, gender: g, by, bd, pl, ab, lt }) {
   const p = P(id);
+  if (lt !== undefined) { if (lt) p.lt = true; else delete p.lt; }
   if (name && name.trim() !== p.name) { DB.names.delete(p.name.toLowerCase() + '\x01' + id); p.name = name.trim(); DB.names.insert(p.name.toLowerCase() + '\x01' + id, id); }
   if (g) p.gender = g; p.by = by ? +by : null;
   if (bd !== undefined) { if (bd) p.bd = bd; else delete p.bd; }
@@ -585,6 +592,33 @@ function linkSibling(a, b) {
   if (pb.length && !pa.length) { for (const p of pb) linkParent(a, p, false); return; }
   const group = new Set([a, b, ...siblingsOf(a), ...siblingsOf(b)]);
   for (const x of group) for (const y of group) if (x !== y && !siblingsOf(x).includes(y)) DB.edges.insert(x + '|SIB|' + y, 1);
+}
+// Change how b is linked to a: PAR (b is a's parent), CHI (b is a's child), SPO, SIB. Put back the old link if the new one is refused.
+function relink(a, b, from, to) {
+  if (from === to) return;
+  const st = from === 'SPO' ? DB.edges.get(a + '|SPO|' + b)?.status || 'married' : null;
+  unlink(from, a, b);
+  try {
+    if (to === 'PAR') linkParent(a, b, false); else if (to === 'CHI') linkParent(b, a, false);
+    else if (to === 'SPO') linkSpouse(a, b); else linkSibling(a, b);
+  } catch (e) {
+    if (from === 'PAR') { DB.edges.insert(a + '|PAR|' + b, 1); DB.edges.insert(b + '|CHI|' + a, 1); }
+    else if (from === 'CHI') { DB.edges.insert(b + '|PAR|' + a, 1); DB.edges.insert(a + '|CHI|' + b, 1); }
+    else if (from === 'SPO') linkSpouse(a, b, st); else { DB.edges.insert(a + '|SIB|' + b, 1); DB.edges.insert(b + '|SIB|' + a, 1); }
+    throw e;
+  }
+}
+// Link someone already in the tree as a relative of ofId.
+function linkRelative(ofId, rel, id, otherParent) {
+  if (!rel) throw Error('Choose how they are related (father, son, wife…)');
+  if (!ofId) throw Error('Choose who this person is related to');
+  if (ofId === id) throw Error('Pick two different people');
+  const g = ['mother', 'daughter', 'wife', 'sister'].includes(rel) ? 'F' : 'M';
+  if (P(id).gender !== g) throw Error(`${P(id).name} is saved as ${P(id).gender === 'F' ? 'female' : 'male'}: choose the matching word, or fix their gender first`);
+  if (rel === 'father' || rel === 'mother') linkParent(ofId, id);
+  else if (rel === 'son' || rel === 'daughter') { linkParent(id, ofId); if (otherParent && otherParent !== id) linkParent(id, otherParent); }
+  else if (rel === 'husband' || rel === 'wife') linkSpouse(ofId, id);
+  else linkSibling(id, ofId);
 }
 function unlink(type, a, b) {
   const rev = { PAR: 'CHI', CHI: 'PAR', PET: 'OWN', OWN: 'PET' }[type] || type;
@@ -1170,14 +1204,14 @@ const canEdit = () => !PREVIEW && (!SHARED || IS_EDITOR);   // shared tree: appr
 function setCloud(state, msg) { const c = $('#cloud'); c.className = 'cloud ' + state; c.textContent = msg; }
 // A change = diff of the tree before and after; only changed rows are sent.
 function snap() { const d = exportData(); return { people: new Map(d.people.map(p => [p.id, JSON.stringify(p)])), edges: new Map(d.edges.map(e => [e.slice(0, 3).join('|'), e])) }; }
-const toRow = p => ({ id: p.id, name: p.name, gender: p.gender, birth_year: p.by ?? null, birth_md: p.bd ?? null, kind: p.kind ?? null, species: p.sp ?? null, place: p.pl ?? null, about: p.ab ?? null, photo: p.photo ?? null });
+const toRow = p => ({ id: p.id, name: p.name, gender: p.gender, birth_year: p.by ?? null, birth_md: p.bd ?? null, kind: p.kind ?? null, species: p.sp ?? null, place: p.pl ?? null, about: p.ab ?? null, late: p.lt ? true : null, photo: p.photo ?? null });
 async function fetchAll(table) {
   const out = [];
   for (let i = 0; ; i += 1000) { const { data, error } = await sb.from(table).select('*').range(i, i + 999); if (error) throw error; out.push(...data); if (data.length < 1000) return out; }
 }
 async function cloudLoad() {
   const [pp, ee] = await Promise.all([fetchAll('people'), fetchAll('edges')]);
-  importData({ people: pp.map(r => ({ id: r.id, name: r.name, gender: r.gender, by: r.birth_year, ...(r.birth_md ? { bd: r.birth_md } : {}), ...(r.kind ? { kind: r.kind, sp: r.species } : {}), ...(r.place ? { pl: r.place } : {}), ...(r.about ? { ab: r.about } : {}), ...(r.photo ? { photo: r.photo } : {}) })), edges: ee.map(r => [r.t, r.a, r.b, r.status]) });
+  importData({ people: pp.map(r => ({ id: r.id, name: r.name, gender: r.gender, by: r.birth_year, ...(r.birth_md ? { bd: r.birth_md } : {}), ...(r.kind ? { kind: r.kind, sp: r.species } : {}), ...(r.place ? { pl: r.place } : {}), ...(r.about ? { ab: r.about } : {}), ...(r.late ? { lt: true } : {}), ...(r.photo ? { photo: r.photo } : {}) })), edges: ee.map(r => [r.t, r.a, r.b, r.status]) });
   LOADED = true;
 }
 function cloudPush(before, after) {
@@ -1207,7 +1241,7 @@ function summarize(before, after, pUp, pDel, eUp, eDel) {
     const old = before.people.get(r.id);
     if (!old) { out.push('Added ' + r.name); continue; }
     const o = JSON.parse(old), n = JSON.parse(after.people.get(r.id));
-    const photoOnly = o.name === n.name && o.gender === n.gender && o.by === n.by && o.bd === n.bd && o.sp === n.sp && o.pl === n.pl && o.ab === n.ab;
+    const photoOnly = o.name === n.name && o.gender === n.gender && o.by === n.by && o.bd === n.bd && o.sp === n.sp && o.pl === n.pl && o.ab === n.ab && o.lt === n.lt;
     out.push((photoOnly ? (n.photo ? 'Photo: ' : 'Removed photo: ') : 'Edited ') + n.name);
   }
   for (const id of pDel) out.push('Removed ' + nm(before.people, id));
@@ -1249,7 +1283,7 @@ async function previewVersion(id) {
     (r.data || []).forEach(x => photos[x.hash] = x.data);
   }
   PREVIEW = id; $('#hiModal').classList.remove('on'); document.body.classList.add('preview');
-  importData({ people: data.data.people.map(p => ({ id: p.id, name: p.name, gender: p.gender, by: p.by, ...(p.bd ? { bd: p.bd } : {}), ...(p.kind ? { kind: p.kind, sp: p.sp } : {}), ...(p.pl ? { pl: p.pl } : {}), ...(p.ab ? { ab: p.ab } : {}), ...(p.ph && photos[p.ph] ? { photo: photos[p.ph] } : {}) })), edges: data.data.edges });
+  importData({ people: data.data.people.map(p => ({ id: p.id, name: p.name, gender: p.gender, by: p.by, ...(p.bd ? { bd: p.bd } : {}), ...(p.kind ? { kind: p.kind, sp: p.sp } : {}), ...(p.pl ? { pl: p.pl } : {}), ...(p.ab ? { ab: p.ab } : {}), ...(p.lt ? { lt: true } : {}), ...(p.ph && photos[p.ph] ? { photo: photos[p.ph] } : {}) })), edges: data.data.edges });
   const when = new Date(data.updated_at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   $('#pvBar').innerHTML = `<span>Viewing version <b>#${id}</b> · ${when}</span>
     ${IS_OWNER ? '<button class="pri sm" id="pvRestore">Restore this version</button>' : ''}
@@ -1362,7 +1396,8 @@ async function refreshRequests() {
   $$('#edReqs [data-rj]').forEach(b => b.onclick = () => { if (confirm('Reject ' + b.dataset.rj + '?')) call('reject_request', b.dataset.rj, 'Request rejected'); });
   $$('#edList [data-rm]').forEach(b => b.onclick = () => { if (confirm('Stop ' + b.dataset.rm + ' from editing?')) call('remove_editor', b.dataset.rm, 'Removed'); });
 }
-const label = id => { const p = P(id); return (p.kind === 'pet' ? petIcon(id) + ' ' : '') + p.name + (p.by ? ' (' + p.by + ')' : ''); };
+const dn = p => (p.lt ? 'Lt. ' : '') + p.name;   // display name, with "Lt." for someone who has passed away
+const label = id => { const p = P(id); return (p.kind === 'pet' ? petIcon(id) + ' ' : '') + dn(p) + (p.by ? ' (' + p.by + ')' : ''); };
 // Show someone in the tree; a pet is shown at its owner's card.
 function focusOn(id) {
   const f = isPet(id) ? ownersOf(id)[0] : id;
@@ -1377,10 +1412,19 @@ function fillSelects() {
     s.innerHTML = (s.id === 'apOf' ? '<option value="">—</option>' : '') + ids.map(id => `<option value="${id}">${esc(label(id))}</option>`).join('');
     if (ids.includes(v)) s.value = v;
   }
+  const w = $('#apWho').value;
+  $('#apWho').innerHTML = '<option value="">＋ A new person</option><optgroup label="Already in the tree">' + ids.filter(id => !isPet(id)).map(id => `<option value="${id}">${esc(label(id))}</option>`).join('') + '</optgroup>';
+  if (w && P(w)) $('#apWho').value = w; else whoChanged();
   if (ME && P(ME)) $('#viewAs').value = ME;
   if (!$('#askA').value && ME) $('#askA').value = ME;
   if (ME && !fillSelects.done) { $('#askA').value = ME; $('#fdA').value = ME; fillSelects.done = true; }
   updateOtherParent();
+}
+function whoChanged() {
+  const old = !!$('#apWho').value;
+  $('#apNew').style.display = old ? 'none' : '';
+  $('#apAdd').textContent = old ? 'Link' : 'Add';
+  $('#apRel').options[0].textContent = old ? '— choose —' : '— no relation —';
 }
 function updateOtherParent() {
   const rel = $('#apRel').value, of = $('#apOf').value;
@@ -1400,7 +1444,7 @@ function updateOtherParent() {
    children hang from the couple they were born to, and each subtree is centred under its parents. */
 let CW = 204, CH = 60, GAP = 26, SGAP = 22, RH = 132, PAD = 44, MY = 30, LX = 102;   // MY: marriage-line height, LX: where it meets a card
 // Two looks for the chart: compact "classic" cards, or "photo" cards (arched photo over a name ribbon).
-let STYLE = ['photo', 'ribbon'].includes(localStorage.getItem('kutumb-style')) ? localStorage.getItem('kutumb-style') : 'classic';
+let STYLE = ['classic', 'ribbon'].includes(localStorage.getItem('kutumb-style')) ? localStorage.getItem('kutumb-style') : 'photo';
 function applyStyle() {
   if (STYLE === 'photo') { CW = 112; CH = 116; GAP = 16; SGAP = 4; RH = 184; MY = 116; LX = 0; }
   else if (STYLE === 'ribbon') { CW = 136; CH = 128; GAP = 22; SGAP = 16; RH = 200; MY = 40; LX = 40; }
@@ -1624,7 +1668,7 @@ function renderTree() {
     const p = P(id), x = X.get(id) - CW / 2, y = Y.get(id), male = p.gender === 'M';
     const relTxt = id === ME ? 'You' : rel.get(id) || (ME ? 'not connected' : '');
     const yr = (nextBirthday(p)?.days === 0 ? ' 🎂' : '') + (p.by ? (relTxt ? ' · ' : 'b. ') + p.by : '');
-    const nm = fit(p.name.toUpperCase(), 10, 104, 800), sub = fit(relTxt + yr, 9.5, 104, 500);
+    const nm = fit(dn(p).toUpperCase(), 10, 104, 800), sub = fit(relTxt + yr, 9.5, 104, 500);
     const inlaw = parentsOf(id).length && !parentsOf(id).some(q => VISIBLE.has(q)), pets = petsOf(id);
     nodesSvg += `<g class="node pc${id === SEL ? ' sel' : ''}${id === ME ? ' me' : ''}" data-id="${id}" transform="translate(${x},${y})">
       <title>${esc(label(id))}${rel.get(id) ? ' — ' + esc(rel.get(id)) : ''}</title>
@@ -1640,7 +1684,7 @@ function renderTree() {
     const p = P(id), x = X.get(id) - CW / 2, y = Y.get(id), d = Math.round((y - PAD) / RH), [rb, rd] = RIBBON[d % RIBBON.length];
     const relTxt = id === ME ? 'You' : rel.get(id) || (ME ? 'not connected' : '');
     const yr = (nextBirthday(p)?.days === 0 ? ' 🎂' : '') + (p.by ? (relTxt ? ' · ' : 'b. ') + p.by : '');
-    const nm = fit(p.name, 12.5, 104, 700), sub = fit(relTxt + yr, 11, 104);
+    const nm = fit(dn(p), 12.5, 104, 700), sub = fit(relTxt + yr, 11, 104);
     const inlaw = parentsOf(id).length && !parentsOf(id).some(q => VISIBLE.has(q));
     nodesSvg += `<g class="node ph${id === SEL ? ' sel' : ''}${id === ME ? ' me' : ''}" data-id="${id}" transform="translate(${x},${y})">
       <title>${esc(label(id))}${rel.get(id) ? ' — ' + esc(rel.get(id)) : ''}</title>
@@ -1657,7 +1701,7 @@ function renderTree() {
     const p = P(id), x = X.get(id) - CW / 2, y = Y.get(id), col = p.gender === 'M' ? 'var(--m)' : 'var(--f)';
     const TW = CW - 60 - 10, relTxt = id === ME ? 'You' : rel.get(id) || (ME ? 'not connected' : '');
     const yr = (nextBirthday(p)?.days === 0 ? ' 🎂' : '') + (p.by ? (relTxt ? ' · ' : 'b. ') + p.by : ''), isRel = !!(ME && rel.get(id) && id !== ME);
-    const nm = fit(p.name, 12.5, TW), relFit = fit(relTxt, isRel ? 11.5 : 11, TW - textW(yr, 11), isRel ? 600 : 400);
+    const nm = fit(dn(p), 12.5, TW), relFit = fit(relTxt, isRel ? 11.5 : 11, TW - textW(yr, 11), isRel ? 600 : 400);
     const inlaw = parentsOf(id).length && !parentsOf(id).some(q => VISIBLE.has(q));
     nodesSvg += `<g class="node${id === SEL ? ' sel' : ''}${id === ME ? ' me' : ''}" data-id="${id}" transform="translate(${x},${y})">
       <title>${esc(label(id))}${rel.get(id) ? ' — ' + esc(rel.get(id)) : ''}</title>
@@ -1719,24 +1763,28 @@ function renderDetail() {
   if (isPet(SEL)) return renderPetDetail(box);
   const p = P(SEL); box.style.display = '';
   const item = (id, type, extra = '') => `<div><span>${esc(label(id))}${extra}</span><button class="sm ed" data-un="${type}|${SEL}|${id}" title="Remove link">✕</button></div>`;
+  // The relation word is a menu for editors: pick another to change the link.
+  const rsel = (id, type) => `<select class="rsel" data-rt="${type}|${id}" ${canEdit() ? '' : 'disabled'} title="Change how they are related">${[['PAR', 'parent'], ['CHI', 'child'], ['SPO', 'spouse'], ['SIB', 'sibling']].map(([t, w]) => `<option value="${t}"${t === type ? ' selected' : ''}>${w}</option>`).join('')}</select>`;
+  const ritem = (id, type) => `<div><span>${esc(label(id))} · ${rsel(id, type)}</span><button class="sm ed" data-un="${type}|${SEL}|${id}" title="Remove link">✕</button></div>`;
   const sib = siblingsOf(SEL);
   box.innerHTML = `<button class="dclose" id="dClose" title="Close">×</button><h3>Selected person</h3>
     <div class="av-row"><span class="av-ph" style="border-color:${p.gender === 'M' ? 'var(--m)' : 'var(--f)'}">${p.photo ? `<img src="${p.photo}" alt="">` : esc(initials(p.name))}</span>
-      <div class="ro-only"><div class="ro-name">${esc(p.name)}</div><div class="muted">${fmtBorn(p) ? 'Born ' + fmtBorn(p) : ''}</div></div>
+      <div class="ro-only"><div class="ro-name">${esc(dn(p))}</div><div class="muted">${fmtBorn(p) ? 'Born ' + fmtBorn(p) : ''}</div></div>
       <div class="btns ed"><button class="sm" id="dPhotoBtn">${p.photo ? 'Change photo' : 'Add photo'}</button>${p.photo ? '<button class="sm danger" id="dPhotoDel">Remove photo</button>' : ''}</div></div>
     <input id="dName" class="ed" value="${esc(p.name)}">
+    <label class="chk ed"><input type="checkbox" id="dLate"${p.lt ? ' checked' : ''}> Late — show “Lt.” before the name</label>
     <div class="row mt ed"><select id="dGender"><option value="M">Male</option><option value="F">Female</option></select><input id="dYear" type="number" placeholder="Birth year" value="${p.by ?? ''}"></div>
     <div class="row mt ed bd-row"><span class="muted" style="flex:0 0 auto;align-self:center">Birthday</span>${bdSelects('d', p.bd)}</div>
     <input id="dPlace" class="ed mt" maxlength="80" placeholder="Lives in (e.g. Patna, Bihar)" value="${esc(p.pl || '')}">
     <input id="dAbout" class="ed mt" maxlength="160" placeholder="About (e.g. Retired teacher, loves gardening)" value="${esc(p.ab || '')}">
     <div class="row mt"><button class="pri ed" id="dSave">Save</button><button id="dProf">Profile</button><button id="dMe">View as</button><button class="danger ed" id="dDel">Delete</button></div>
-    <button class="mt ed" id="dAddRel" style="width:100%">＋ Add a relative of ${esc(p.name.split(' ')[0])}</button>
+    <button class="mt ed" id="dAddRel" style="width:100%">＋ Add or link a relative of ${esc(p.name.split(' ')[0])}</button>
     ${parentHint(SEL)}
     <div class="rel-list mt">
-      ${parentsOf(SEL).map(id => item(id, 'PAR', ' · parent')).join('')}
-      ${spousesOf(SEL).map(s => `<div><span>${esc(label(s.id))} · spouse</span><span style="display:flex;gap:4px"><select class="sm" data-st="${s.id}" ${canEdit() ? '' : 'disabled'} style="width:auto;padding:2px 4px;font-size:12px">${['married', 'divorced', 'widowed'].map(o => `<option${o === s.status ? ' selected' : ''}>${o}</option>`).join('')}</select><button class="sm ed" data-un="SPO|${SEL}|${s.id}">✕</button></span></div>`).join('')}
-      ${sib.map(id => xsibsOf(SEL).includes(id) ? item(id, 'SIB', ' · sibling') : `<div><span>${esc(label(id))} · sibling${isHalf(SEL, id) ? ' (half)' : ''}</span></div>`).join('')}
-      ${childrenOf(SEL).map(id => item(id, 'CHI', ' · child')).join('')}
+      ${parentsOf(SEL).map(id => ritem(id, 'PAR')).join('')}
+      ${spousesOf(SEL).map(s => `<div><span>${esc(label(s.id))} · ${rsel(s.id, 'SPO')}</span><span style="display:flex;gap:4px"><select class="sm" data-st="${s.id}" ${canEdit() ? '' : 'disabled'} style="width:auto;padding:2px 4px;font-size:12px">${['married', 'divorced', 'widowed'].map(o => `<option${o === s.status ? ' selected' : ''}>${o}</option>`).join('')}</select><button class="sm ed" data-un="SPO|${SEL}|${s.id}">✕</button></span></div>`).join('')}
+      ${sib.map(id => xsibsOf(SEL).includes(id) ? ritem(id, 'SIB') : `<div><span>${esc(label(id))} · sibling${isHalf(SEL, id) ? ' (half)' : ''}</span></div>`).join('')}
+      ${childrenOf(SEL).map(id => ritem(id, 'CHI')).join('')}
       ${petsOf(SEL).map(id => item(id, 'PET', ' · pet')).join('')}
     </div>
     <button class="sm mt ed" id="dAddPet">🐾 Add a pet of ${esc(p.name.split(' ')[0])}</button>
@@ -1748,13 +1796,14 @@ function renderDetail() {
   if ($('#dPhotoDel')) $('#dPhotoDel').onclick = () => act(() => { delete P(SEL).photo; });
   $('#dClose').onclick = () => { SEL = null; renderDetail(); renderTree(); };
   $('#dAddPet').onclick = () => { $('#ptOwn').value = SEL; setView('tools'); $('#petCard').scrollIntoView({ block: 'start' }); $('#ptName').focus(); };
-  $('#dAddRel').onclick = () => { setView('tools'); $('#addCard').scrollIntoView({ block: 'start' }); $('#apName').focus(); };
-  $('#dSave').onclick = () => act(() => updatePerson(SEL, { name: $('#dName').value, gender: $('#dGender').value, by: $('#dYear').value, bd: makeBd($('#dD').value, $('#dM').value), pl: $('#dPlace').value, ab: $('#dAbout').value }));
+  $('#dAddRel').onclick = () => { setView('tools'); $('#addCard').scrollIntoView({ block: 'start' }); $('#apWho').focus(); };
+  $('#dSave').onclick = () => act(() => updatePerson(SEL, { name: $('#dName').value, gender: $('#dGender').value, by: $('#dYear').value, bd: makeBd($('#dD').value, $('#dM').value), pl: $('#dPlace').value, ab: $('#dAbout').value, lt: $('#dLate').checked }));
   $('#dProf').onclick = () => openProfile(SEL);
   $('#dMe').onclick = () => { ME = SEL; save(); renderAll(); };
   $('#dDel').onclick = () => { if (confirm('Delete ' + p.name + ' and all their links?')) act(() => { deletePerson(SEL); if (ME === SEL) ME = allIds()[0] || null; SEL = null; }); };
   box.querySelectorAll('[data-un]').forEach(b => b.onclick = () => act(() => { const [t, a, c] = b.dataset.un.split('|'); unlink(t, a, c); }));
   box.querySelectorAll('[data-st]').forEach(s => s.onchange = () => act(() => linkSpouse(SEL, s.dataset.st, s.value)));
+  box.querySelectorAll('[data-rt]').forEach(s => s.onchange = () => { const [t, id] = s.dataset.rt.split('|'); act(() => { relink(SEL, id, t, s.value); toast(`${P(id).name} is now ${P(SEL).name.split(' ')[0]}'s ${s.selectedOptions[0].text}`); }); });
   $('#apOf').value = SEL; updateOtherParent();
 }
 
@@ -1783,7 +1832,7 @@ function openProfile(id) {
   const row = (k, html) => `<div class="prow">${ico(k)}<span>${html}</span></div>`;
   $('#pfBody').innerHTML = `
     <div class="pph ${p.gender === 'M' ? 'm' : 'f'}">${p.photo ? `<img src="${p.photo}" alt="">` : `<span>${esc(initials(p.name))}</span>`}</div>
-    <h2 class="pnm">${esc(p.name)}</h2>
+    <h2 class="pnm">${esc(dn(p))}</h2>
     ${sub ? `<div class="psub">${esc(sub)}</div>` : ''}${p.ab ? `<div class="pab">${esc(p.ab)}</div>` : ''}
     <div class="prows">
       ${born ? row('cake', 'Born ' + esc(born) + (nb ? ` <span class="pdim">· ${nb.days === 0 ? 'birthday today 🎂' : 'birthday in ' + nb.days + ' day' + (nb.days > 1 ? 's' : '')}</span>` : '')) : ''}
@@ -2018,14 +2067,25 @@ $('#ptAdd').onclick = () => act(() => {
   const id = addPet($('#ptName').value, $('#ptSp').value, $('#ptGender').value, $('#ptOwn').value);
   $('#ptName').value = ''; SEL = id; toast('Added ' + P(id).name);
 });
+$('#apWho').onchange = whoChanged;
 $('#apAdd').onclick = () => { let added = null; act(() => {
   const rel = $('#apRel').value, of = $('#apOf').value, name = $('#apName').value, by = $('#apYear').value, bd = makeBd($('#apD').value, $('#apM').value);
+  const who = $('#apWho').value;
+  if (who) {
+    linkRelative(of, rel, who, $('#apOther').value || null);
+    toast(`Linked: ${P(who).name} is ${P(of).name.split(' ')[0]}'s ${rel}`);
+    $('#apWho').value = ''; whoChanged();
+    if (rel === 'husband' || rel === 'wife') added = [of, who];
+    return;
+  }
   let id;
   if (rel) { if (!of) throw Error('Choose who this person is related to'); id = addRelative(of, rel, name, by, $('#apOther').value || null); }
   else id = addPerson(name, $('#apGender').value, by);
   if (!ME) ME = id;
   if (PENDING_PHOTO) P(id).photo = PENDING_PHOTO;
   if (bd) P(id).bd = bd;
+  if ($('#apLate').checked) P(id).lt = true;
+  $('#apLate').checked = false;
   $('#apName').value = ''; $('#apYear').value = ''; $('#apD').value = ''; $('#apM').value = ''; setPending(null); toast('Added ' + P(id).name);
   if (rel === 'husband' || rel === 'wife') added = [of, id];
 }); if (added) askKids(...added); };
