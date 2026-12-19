@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>try{var t=localStorage.getItem('kutumb-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kutumb — Family Tree</title>
@@ -54,23 +55,32 @@ main{display:grid;grid-template-rows:auto 1fr 280px;overflow:hidden;min-width:0}
 .petc{cursor:pointer}.petc rect{fill:#fff8ec;stroke:#e8c98f}.petc:hover rect,.petc.sel rect{stroke:var(--acc);stroke-width:1.5}
 .petc text{font-size:11px;fill:var(--ink)}.petc text.em{font-size:12px}
 .node rect.bg{fill:#fff;stroke:#d9dde5}
+.node.pc .ring{stroke:#fff;stroke-width:3}.node.pc:hover .ring,.node.pc.sel .ring{stroke:var(--acc);stroke-width:3.5}.node.pc.me .ring{stroke:var(--acc);stroke-width:4.5}
+.node.pc .lab{filter:drop-shadow(0 1px 2px rgba(0,0,0,.18))}.node.pc.me .lab,.node.pc.sel .lab{stroke:var(--acc);stroke-width:2}
+.tint.m{fill:#dfe8ff}.tint.f{fill:#fde3ee}.node text.ini.m{fill:#2563eb}.node text.ini.f{fill:#db2777}.lab.m{fill:#2563eb}.lab.f{fill:#db2777}
+.node.pc text.ln{font-size:10px;font-weight:800;fill:#fff;letter-spacing:.06em}.node.pc text.lr{font-size:9.5px;fill:#fff;opacity:.92;font-weight:500}
+.node.pc text.ini{font-size:26px;font-weight:700}
+.pbadge{cursor:pointer}.pbadge circle{fill:#fff8ec;stroke:#e8c98f;stroke-width:1.5}.pbadge text{font-size:12px}.pbadge text.pn{font-size:10px;font-weight:700;fill:var(--mute)}
 .node.ph .arch{stroke:#fff;stroke-width:3}.node.ph:hover .arch,.node.ph.sel .arch{stroke:var(--acc);stroke-width:3}.node.ph.me .arch{stroke:var(--acc);stroke-width:4}
 .node.ph .rb{filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.12))}.node.ph.sel .rb,.node.ph.me .rb{stroke:var(--acc);stroke-width:2}
 .node.ph text.nm{font-size:12.5px;font-weight:700;fill:#1f2b2a}.node.ph text.rl{font-size:11px;fill:#24413b;font-weight:600}.node.ph text.rs{font-size:11px;fill:#3e4a48}
 .node.ph text.ini{font-size:22px;font-weight:700}
-#profile{background:rgba(5,8,14,.72);backdrop-filter:blur(3px)}
-.pcard{position:relative;background:#161718;color:#e8e8e8;border:1px solid #2c2d30;border-radius:22px;width:min(400px,100%);max-height:92dvh;overflow:auto;padding:28px 26px 22px;box-shadow:0 30px 80px rgba(0,0,0,.6);text-align:center}
-.pclose{position:absolute;top:10px;right:12px;background:none;border:none;color:#9a9a9a;font-size:24px;line-height:1;padding:4px}.pclose:hover{color:#fff;background:none}
+#profile{background:rgba(15,18,28,.5);backdrop-filter:blur(3px)}
+.pcard{--pbg:#fff;--pbd:#e4e7ed;--ptx:#2d3340;--phd:#141823;--psb:#6b7385;--pic:#6b7385;--plk:#2f7f79;--pbb:#f7f8fa;--pbl:#dfe3ea;--pbh:#eef0f4}
+.dark .pcard{--pbg:#161718;--pbd:#2c2d30;--ptx:#d6d6d6;--phd:#fff;--psb:#a5a5a5;--pic:#bdbdbd;--plk:#8cc3bf;--pbb:#1d1e20;--pbl:#393a3e;--pbh:#26272a}
+.dark #profile{background:rgba(5,8,14,.72)}
+.pcard{position:relative;background:var(--pbg);color:var(--ptx);border:1px solid var(--pbd);border-radius:22px;width:min(400px,100%);max-height:92dvh;overflow:auto;padding:28px 26px 22px;box-shadow:0 30px 80px rgba(0,0,0,.6);text-align:center}
+.pclose{position:absolute;top:10px;right:12px;background:none;border:none;color:var(--psb);font-size:24px;line-height:1;padding:4px}.pclose:hover{color:var(--phd);background:none}
 .pph{width:180px;height:180px;margin:0 auto 18px;border-radius:20px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:56px;font-weight:700;color:#fff}
 .pph img{width:100%;height:100%;object-fit:cover}.pph.m{background:linear-gradient(145deg,#3b5bdb,#1e3a8a)}.pph.f{background:linear-gradient(145deg,#d6336c,#8a1c4a)}
-.pnm{margin:0;font-size:27px;font-weight:700;color:#fff;letter-spacing:-.01em;text-transform:none}
-.psub{margin-top:6px;color:#a5a5a5;font-size:15.5px}.pab{margin-top:6px;color:#c9c9c9;font-size:14.5px;font-style:italic}
+.pnm{margin:0;font-size:27px;font-weight:700;color:var(--phd);letter-spacing:-.01em;text-transform:none}
+.psub{margin-top:6px;color:var(--psb);font-size:15.5px}.pab{margin-top:6px;color:var(--ptx);font-size:14.5px;font-style:italic}
 .prows{text-align:left;margin:20px 6px 18px;display:flex;flex-direction:column;gap:12px}
-.prow{display:flex;gap:14px;align-items:flex-start;color:#d6d6d6;font-size:15px;line-height:1.4}.prow svg{flex:0 0 auto;color:#bdbdbd;margin-top:-1px}
-.prow a{color:#8cc3bf;text-decoration:none}.prow a:hover{text-decoration:underline}.pdim{color:#8f8f8f}
-.pmean{font-size:12.5px;color:#8f8f8f;margin-left:36px}
-.pbtn{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;margin-top:10px;background:#1d1e20;border:1px solid #393a3e;border-radius:12px;color:#f2f2f2;font-size:16px;font-weight:600;padding:12px}
-.pbtn:hover{background:#26272a}.pbtn.acc{color:#8cc3bf}.pbtn svg{width:20px;height:20px}
+.prow{display:flex;gap:14px;align-items:flex-start;color:var(--ptx);font-size:15px;line-height:1.4}.prow svg{flex:0 0 auto;color:var(--pic);margin-top:-1px}
+.prow a{color:var(--plk);text-decoration:none;font-weight:500}.prow a:hover{text-decoration:underline}.pdim{color:var(--psb)}
+.pmean{font-size:12.5px;color:var(--psb);margin-left:36px}
+.pbtn{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;margin-top:10px;background:var(--pbb);border:1px solid var(--pbl);border-radius:12px;color:var(--phd);font-size:16px;font-weight:600;padding:12px}
+.pbtn:hover{background:var(--pbh)}.pbtn.acc{color:var(--plk)}.pbtn svg{width:20px;height:20px}
 .node:hover rect.bg{stroke:var(--acc)}
 .node.sel rect.bg{stroke:var(--acc);stroke-width:2}
 .node.me rect.bg{fill:#f5f4ff;stroke:var(--acc);stroke-width:2.5}
@@ -217,6 +227,36 @@ body:not(.ro) .ro-only{display:none!important}
   .toast{bottom:80px;max-width:90vw}
   .rel-list div{padding:6px 0}
 }
+
+/* ---------- dark mode ---------- */
+.dark{color-scheme:dark;--bg:#0f1115;--panel:#171a21;--ink:#e6e8ee;--mute:#9aa3b5;--line:#2a2f3a;--acc:#8b85ff;--acc2:#24224a;--m:#5b8cff;--f:#f0679e}
+:where(.dark) button,:where(.dark) input,:where(.dark) select,:where(.dark) th{background:var(--panel);color:var(--ink)}
+.dark .search .dd,.dark .card,.dark a.hbtn,.dark .mbox,.dark #notice,.dark .cprev,.dark .gbtn,.dark #mnav{background:var(--panel);color:var(--ink)}
+:where(.dark) button:hover,.dark a.hbtn:hover{background:#222733}
+.dark .tlang button:not(.on),.dark .pclose,.dark .dclose{background:none}
+.dark button.pri{background:var(--acc);color:#0f1115;border-color:var(--acc)}.dark button.pri:hover{background:#a49fff}
+.dark button.danger{color:#f87171}
+.dark header,.dark .toolbar,.dark .bottom,.dark .tabs{background:var(--panel);border-color:var(--line)}
+.dark aside{background:#13161c}
+.dark #treeWrap{background-color:var(--bg);background-image:radial-gradient(#262b36 1px,transparent 1px)}
+.dark .cdef{background:#1a1d26}
+.dark .pill{background:#252a35;color:#c9cfdb}
+.dark .node rect.bg{fill:#1b1f28;stroke:#2f3542}.dark .node.me rect.bg{fill:#221f3d}
+.dark .node.pc .ring,.dark .node.ph .arch{stroke:#0f1115}
+.dark .petc rect,.dark .pbadge circle{fill:#2a2416;stroke:#6b5a2e}
+.dark .jump rect{fill:#1b1f28}.dark .jump:hover rect{fill:#2a1d24}
+.dark .gen{fill:#4a5161}
+.dark .tint.m{fill:#1d2b52}.dark .tint.f{fill:#45192e}.dark .node text.ini.m{fill:#9db8ff}.dark .node text.ini.f{fill:#ff9cc6}.dark .lab.m{fill:#3b6ef0}.dark .lab.f{fill:#e0407f}
+.dark,.dark *{scrollbar-color:#3a4050 #13161c}
+.dark .av-ph{background:#232836;color:#aab3c5}
+.dark .hint{background:#2a2414;border-color:#5a4a1e}
+.dark .cloud.ok{background:#11291f;color:#6ee7b7}.dark .cloud.busy{background:#2a2414;color:#fbbf24}.dark .cloud.bad{background:#2c1414;color:#fca5a5}
+.dark .bn{background:#1a1d26}.dark .bn.leaf{background:#15241d}.dark .vrow.cur{background:#15241d}
+.dark .tlang button.on{background:var(--panel)}.dark #tBody p{color:#c5cad6}.dark #tBody .k{background:#1a1d26}
+.dark .res{background:var(--acc2)}
+.dark .toast{background:#e6e8ee;color:#0f1115}
+.dark .modal{background:rgba(0,0,0,.6)}
+:where(.dark) a{color:var(--acc)}
 </style>
 </head>
 <body>
@@ -225,7 +265,7 @@ body:not(.ro) .ro-only{display:none!important}
   <span class="sp"></span>
   <div class="search"><input id="q" placeholder="Search people…" autocomplete="off"><div class="dd" id="qdd"></div></div>
   <span class="cloud" id="cloud"></span><span id="who"></span>
-  <div class="hbtns"><a href="guide/" id="btnGuide" class="hbtn" title="Quick tour of Kutumb">❓ Guide</a><button id="btnHistory" class="shared-only">🕘 History</button><button id="btnEditors" class="owner-only">👥 Editors<span class="badge" id="reqBadge"></span></button><button id="btnAuth" class="shared-only sm">Sign in</button><button id="btnSample" class="local-only">Load sample family</button>
+  <div class="hbtns"><button id="btnTheme" class="sm" title="Dark / light mode">🌙</button><a href="guide/" id="btnGuide" class="hbtn" title="Quick tour of Kutumb">❓ Guide</a><button id="btnHistory" class="shared-only">🕘 History</button><button id="btnEditors" class="owner-only">👥 Editors<span class="badge" id="reqBadge"></span></button><button id="btnAuth" class="shared-only sm">Sign in</button><button id="btnSample" class="local-only">Load sample family</button>
   <button id="btnExport">Export</button>
   <button id="btnImport" class="ed">Import</button>
   <button id="btnClear" class="danger local-only">Clear</button></div>
@@ -309,7 +349,7 @@ body:not(.ro) .ro-only{display:none!important}
 
 <main>
   <div class="toolbar">
-    <span class="muted">Tree of</span><select id="treeRoot"></select><span class="muted">View as</span><select id="viewAs" class="people"></select><select id="lang" title="Language for relation names" style="width:auto"><option value="hi">हिंदी Hindi names</option><option value="kn">ಕನ್ನಡ Kannada names</option><option value="en">English names</option></select><select id="tStyle" title="Look of the tree" style="width:auto"><option value="classic">▭ Classic cards</option><option value="photo">🖼 Photo cards</option></select><span class="muted" id="treeCount"></span>
+    <span class="muted">Tree of</span><select id="treeRoot"></select><span class="muted">View as</span><select id="viewAs" class="people"></select><select id="lang" title="Language for relation names" style="width:auto"><option value="hi">हिंदी Hindi names</option><option value="kn">ಕನ್ನಡ Kannada names</option><option value="en">English names</option></select><select id="tStyle" title="Look of the tree" style="width:auto"><option value="classic">▭ Classic cards</option><option value="photo">◉ Photo cards</option><option value="ribbon">🎀 Ribbon cards</option></select><span class="muted" id="treeCount"></span>
     <button class="sm" id="zIn">＋</button><button class="sm" id="zOut">－</button><button class="sm" id="zFit">Fit</button>
     <div class="lg"><span><i class="dot" style="background:var(--m)"></i>male</span><span><i class="dot" style="background:var(--f)"></i>female</span>
       <span style="color:#c0567f">── married</span><span style="color:#c0567f">- - divorced</span><span style="color:#c0567f">··· widowed</span></div>
@@ -1360,9 +1400,10 @@ function updateOtherParent() {
    children hang from the couple they were born to, and each subtree is centred under its parents. */
 let CW = 204, CH = 60, GAP = 26, SGAP = 22, RH = 132, PAD = 44, MY = 30, LX = 102;   // MY: marriage-line height, LX: where it meets a card
 // Two looks for the chart: compact "classic" cards, or "photo" cards (arched photo over a name ribbon).
-let STYLE = localStorage.getItem('kutumb-style') === 'photo' ? 'photo' : 'classic';
+let STYLE = ['photo', 'ribbon'].includes(localStorage.getItem('kutumb-style')) ? localStorage.getItem('kutumb-style') : 'classic';
 function applyStyle() {
-  if (STYLE === 'photo') { CW = 136; CH = 128; GAP = 22; SGAP = 16; RH = 200; MY = 40; LX = 40; }
+  if (STYLE === 'photo') { CW = 112; CH = 116; GAP = 16; SGAP = 4; RH = 184; MY = 116; LX = 0; }
+  else if (STYLE === 'ribbon') { CW = 136; CH = 128; GAP = 22; SGAP = 16; RH = 200; MY = 40; LX = 40; }
   else { CW = 204; CH = 60; GAP = 26; SGAP = 22; RH = 132; MY = 30; LX = 102; }
 }
 applyStyle();
@@ -1561,7 +1602,9 @@ function renderTree() {
     n.members.forEach((m, i) => {
       if (m === n.p) return;
       const st = n.status[m], dash = st === 'divorced' ? ' stroke-dasharray="7 6"' : st === 'widowed' ? ' stroke-dasharray="2 5"' : '';
-      if (Math.abs(i - pi) === 1) { const [a, b] = X.get(m) < X.get(n.p) ? [m, n.p] : [n.p, m]; lines += `<path d="M${X.get(a) + LX} ${cy} H${X.get(b) - LX}" stroke="#c0567f" stroke-width="2.2" fill="none"${dash}/>`; }
+      if (Math.abs(i - pi) === 1) { const [a, b] = X.get(m) < X.get(n.p) ? [m, n.p] : [n.p, m];
+        lines += STYLE === 'photo' ? `<path d="M${X.get(a)} ${y + 108} V${cy} H${X.get(b)} V${y + 108}" stroke="#c0567f" stroke-width="2.2" fill="none"${dash}/>`
+          : `<path d="M${X.get(a) + LX} ${cy} H${X.get(b) - LX}" stroke="#c0567f" stroke-width="2.2" fill="none"${dash}/>`; }
       else { const x1 = X.get(n.p), x2 = X.get(m); lines += `<path d="M${x1} ${y} C${x1} ${y - 30} ${x2} ${y - 30} ${x2} ${y}" stroke="#c0567f" stroke-width="2" fill="none"${dash}/>`; }
     });
     // branches to children
@@ -1577,6 +1620,23 @@ function renderTree() {
     lines += `<path d="M${Math.min(...xs)} ${top} H${Math.max(...xs)} ${xs.map(x => `M${x} ${top} V${PAD}`).join(' ')}" ${stroke} stroke-dasharray="4 4"/>`;
   }
   for (const id of X.keys()) if (STYLE === 'photo') {
+    // Round photo with a name label across its foot: blue for men, pink for women.
+    const p = P(id), x = X.get(id) - CW / 2, y = Y.get(id), male = p.gender === 'M';
+    const relTxt = id === ME ? 'You' : rel.get(id) || (ME ? 'not connected' : '');
+    const yr = (nextBirthday(p)?.days === 0 ? ' 🎂' : '') + (p.by ? (relTxt ? ' · ' : 'b. ') + p.by : '');
+    const nm = fit(p.name.toUpperCase(), 10, 104, 800), sub = fit(relTxt + yr, 9.5, 104, 500);
+    const inlaw = parentsOf(id).length && !parentsOf(id).some(q => VISIBLE.has(q)), pets = petsOf(id);
+    nodesSvg += `<g class="node pc${id === SEL ? ' sel' : ''}${id === ME ? ' me' : ''}" data-id="${id}" transform="translate(${x},${y})">
+      <title>${esc(label(id))}${rel.get(id) ? ' — ' + esc(rel.get(id)) : ''}</title>
+      ${p.photo ? `<image href="${p.photo}" x="12" y="0" width="88" height="88" clip-path="url(#cirClip)" preserveAspectRatio="xMidYMid slice"/>`
+        : `<circle cx="56" cy="44" r="44" class="tint ${male ? 'm' : 'f'}"/><text x="56" y="53" text-anchor="middle" class="ini ${male ? 'm' : 'f'}">${esc(initials(p.name))}</text>`}
+      <circle class="ring" cx="56" cy="44" r="44" fill="none"/>
+      <rect class="lab ${male ? 'm' : 'f'}" x="1" y="76" width="110" height="32" rx="4"/>
+      <text x="56" y="90" text-anchor="middle" class="ln">${esc(nm)}</text>
+      <text x="56" y="102.5" text-anchor="middle" class="lr">${esc(sub)}</text>
+      ${pets.length ? `<g class="pbadge" data-pet="${pets[0]}"><circle cx="92" cy="62" r="11"/><text x="92" y="66.5" text-anchor="middle">${petIcon(pets[0])}</text>${pets.length > 1 ? `<text x="105" y="56" class="pn">+${pets.length - 1}</text>` : ''}</g>` : ''}</g>`;
+    if (inlaw) nodesSvg += `<g class="jump" data-root="${topAncestor(id)}" transform="translate(${x + CW - 22},${y})"><title>Show ${esc(p.name)}'s own family tree</title><rect width="22" height="20" rx="10"/><text x="11" y="14" text-anchor="middle">↑</text></g>`;
+  } else if (STYLE === 'ribbon') {
     const p = P(id), x = X.get(id) - CW / 2, y = Y.get(id), d = Math.round((y - PAD) / RH), [rb, rd] = RIBBON[d % RIBBON.length];
     const relTxt = id === ME ? 'You' : rel.get(id) || (ME ? 'not connected' : '');
     const yr = (nextBirthday(p)?.days === 0 ? ' 🎂' : '') + (p.by ? (relTxt ? ' · ' : 'b. ') + p.by : '');
@@ -1587,7 +1647,7 @@ function renderTree() {
       <path d="M0 66 H26 V106 H0 L8 86 Z" fill="${rb}"/><path d="M136 66 H110 V106 H136 L128 86 Z" fill="${rb}"/>
       <path d="M16 76 L26 66 V76 Z" fill="${rd}"/><path d="M120 76 L110 66 V76 Z" fill="${rd}"/>
       ${p.photo ? `<image href="${p.photo}" x="30" y="0" width="76" height="86" clip-path="url(#archClip)" preserveAspectRatio="xMidYMid slice"/>`
-        : `<path d="${ARCH}" fill="${p.gender === 'M' ? '#dfe7fb' : '#fbe3ec'}"/><text x="68" y="55" text-anchor="middle" class="ini" fill="${p.gender === 'M' ? '#2563eb' : '#db2777'}">${esc(initials(p.name))}</text>`}
+        : `<path d="${ARCH}" class="tint ${p.gender === 'M' ? 'm' : 'f'}"/><text x="68" y="55" text-anchor="middle" class="ini ${p.gender === 'M' ? 'm' : 'f'}">${esc(initials(p.name))}</text>`}
       <path class="arch" d="${ARCH}" fill="none"/>
       <rect class="rb" x="16" y="76" width="104" height="48" fill="${rb}"/>
       <text x="68" y="96" text-anchor="middle" class="nm">${esc(nm)}</text>
@@ -1603,14 +1663,14 @@ function renderTree() {
       <title>${esc(label(id))}${rel.get(id) ? ' — ' + esc(rel.get(id)) : ''}</title>
       <rect class="bg" width="${CW}" height="${CH}" rx="12"/>
       ${p.photo ? `<image href="${p.photo}" x="9" y="9" width="42" height="42" clip-path="url(#avClip)" preserveAspectRatio="xMidYMid slice"/>`
-        : `<circle cx="30" cy="30" r="21" fill="${p.gender === 'M' ? '#e8efff' : '#fdebf3'}"/><text x="30" y="35" text-anchor="middle" class="ini" fill="${col}">${esc(initials(p.name))}</text>`}
+        : `<circle cx="30" cy="30" r="21" class="tint ${p.gender === 'M' ? 'm' : 'f'}"/><text x="30" y="35" text-anchor="middle" class="ini ${p.gender === 'M' ? 'm' : 'f'}">${esc(initials(p.name))}</text>`}
       <circle cx="30" cy="30" r="21.5" fill="none" stroke="${col}" stroke-width="2.5"/>
       <text x="60" y="26">${esc(nm)}</text>
       <text x="60" y="45"><tspan class="${isRel ? 'r' : 's'}">${esc(relFit)}</tspan><tspan class="s">${esc(yr)}</tspan></text></g>`;
     if (inlaw) nodesSvg += `<g class="jump" data-root="${topAncestor(id)}" transform="translate(${x + CW - 62},${y - 11})"><title>Show ${esc(p.name)}'s own family tree</title><rect width="58" height="20" rx="10"/><text x="29" y="14" text-anchor="middle">↑ family</text></g>`;
   }
   const drawn = new Set();
-  for (const id of X.keys()) {
+  if (STYLE !== 'photo') for (const id of X.keys()) {
     const pets = petsOf(id).filter(q => !drawn.has(q)); if (!pets.length) continue;
     pets.forEach(q => drawn.add(q));
     let px = X.get(id) + CW / 2;                      // right-aligned under the card, clear of the line to the children
@@ -1628,8 +1688,9 @@ function renderTree() {
   }
   if (ZOOM == null) ZOOM = Math.max(.8, Math.min(1, (wrap.clientWidth - 10) / L.W));
   wrap.dataset.w = L.W; wrap.dataset.h = L.H;
-  wrap.innerHTML = `<svg width="${L.W * ZOOM}" height="${L.H * ZOOM}" viewBox="0 0 ${L.W} ${L.H}"><defs><clipPath id="avClip"><circle cx="30" cy="30" r="21"/></clipPath><clipPath id="archClip"><path d="${ARCH}"/></clipPath></defs>${bands}${lines}${nodesSvg}</svg>`;
+  wrap.innerHTML = `<svg width="${L.W * ZOOM}" height="${L.H * ZOOM}" viewBox="0 0 ${L.W} ${L.H}"><defs><clipPath id="avClip"><circle cx="30" cy="30" r="21"/></clipPath><clipPath id="archClip"><path d="${ARCH}"/></clipPath><clipPath id="cirClip"><circle cx="56" cy="44" r="44"/></clipPath></defs>${bands}${lines}${nodesSvg}</svg>`;
   wrap.querySelectorAll('.node,.petc').forEach(n => n.onclick = () => { SEL = n.dataset.id; renderDetail(); renderTree(); if (!isPet(SEL)) openProfile(SEL); });
+  wrap.querySelectorAll('.pbadge').forEach(b => b.onclick = e => { e.stopPropagation(); SEL = b.dataset.pet; renderDetail(); renderTree(); if (matchMedia('(max-width: 900px)').matches) setView('tree'); $('#detail').scrollIntoView({ block: 'start', behavior: 'smooth' }); });
   wrap.querySelectorAll('.jump').forEach(j => j.onclick = e => { e.stopPropagation(); showTreeOf(j.dataset.root); });
   if (!renderTree.centered && ME && VISIBLE.has(ME)) { renderTree.centered = true; wrap.querySelector('.node.me')?.scrollIntoView({ block: 'center', inline: 'center' }); }
 }
@@ -1990,6 +2051,9 @@ $('#lnGo').onclick = () => { let wed = null; act(() => {
 $('#askGo').onclick = () => { const a = $('#askA').value, b = $('#askB').value; if (a && b) $('#askOut').innerHTML = relCard(a, b) + (a !== b ? `<div class="muted mt">Reverse: ${esc(P(a).name)} is ${esc(P(b).name)}'s <b>${esc(relate(b, a)?.term || '—')}</b></div>` : ''); };
 $('#fdQ').oninput = doFind; $('#fdA').onchange = doFind;
 $('#viewAs').onchange = () => { ME = $('#viewAs').value; save(); if (!VISIBLE.has(ME)) ROOT = topAncestor(ME); renderTree(); renderTab(); };
+const setThemeBtn = () => { const d = document.documentElement.classList.contains('dark'); $('#btnTheme').textContent = d ? '☀️' : '🌙'; $('#btnTheme').title = d ? 'Switch to light mode' : 'Switch to dark mode'; };
+setThemeBtn();
+$('#btnTheme').onclick = () => { const d = document.documentElement.classList.toggle('dark'); localStorage.setItem('kutumb-theme', d ? 'dark' : 'light'); setThemeBtn(); };
 $('#tStyle').value = STYLE;
 $('#tStyle').onchange = () => { STYLE = $('#tStyle').value; localStorage.setItem('kutumb-style', STYLE); applyStyle(); ZOOM = null; renderTree(); };
 $('#lang').value = LANG;
@@ -2090,7 +2154,7 @@ const TOUR = {
   en: { back: 'Back', next: 'Next', done: 'Start exploring', no: "Don't show this again", full: 'Read the full guide →', of: (a, b) => `${a} of ${b}`, me: '— pick your name —', s: [
     ['🌳', 'Welcome to Kutumb', '<p>Our family tree, for everyone in the family to look at.</p><p>It also tells you what to call each relative — <i>Chacha, Bua, Bhabhi, Saddu, Fufa…</i></p>'],
     ['🙋', 'First, choose yourself', '<p>Pick your name in <span class="k">View as</span>. Every card then shows what that person is <b>to you</b>.</p>', 'me'],
-    ['👆', 'Tap a card', '<p>Tap anyone to open their <b>profile</b>: photo, birthday, where they live, spouse, parents and children. Like photos? Switch <span class="k">▭ Classic cards</span> to <span class="k">🖼 Photo cards</span>.</p><p>Drag to move, pinch or <span class="k">＋</span> <span class="k">－</span> to zoom, <span class="k">Fit</span> to see everything. Or type a name in <span class="k">Search people</span>.</p>'],
+    ['👆', 'Tap a card', '<p>Tap anyone to open their <b>profile</b>: photo, birthday, where they live, spouse, parents and children. 🌙 = dark mode. Like photos? Switch <span class="k">▭ Classic cards</span> to <span class="k">◉ Photo cards</span>.</p><p>Drag to move, pinch or <span class="k">＋</span> <span class="k">－</span> to zoom, <span class="k">Fit</span> to see everything. Or type a name in <span class="k">Search people</span>.</p>'],
     ['🌿', 'Other branches', '<p><span class="k">Tree of</span> picks whose family is shown — father’s side, mother’s side, in-laws.</p><p><span class="k">★ Everyone</span> shows the whole family. The <span class="k">↑ family</span> tag on a card opens that person’s own parents’ tree.</p>'],
     ['❓', 'Ask a relation', '<p><b>Ask: what is B to A?</b> — pick two people, get the word (e.g. <i>Chachiya Sasur</i>) and its meaning.</p><p><b>Find by relation name</b> — type <i>chachi</i> or <i>saddu</i> and see who it is. On a phone these are in <span class="k">＋ Add &amp; ask</span>.</p>'],
     ['🗣️', 'Your words, your language', '<p>Say <i>Kaka</i> instead of <i>Chacha</i>? Tap a synonym, or <span class="k">✎ Type my own</span>. It changes everywhere, on your device.</p><p>Want a new word for any relation? <b>Dictionary → ➕ Define your own relation word</b>. Prefer English or Kannada? Change <span class="k">हिंदी Hindi names</span> to <span class="k">English names</span> or <span class="k">ಕನ್ನಡ Kannada names</span>.</p>'],
@@ -2099,7 +2163,7 @@ const TOUR = {
   hi: { back: 'पीछे', next: 'आगे', done: 'शुरू करें', no: 'यह दोबारा न दिखाएँ', full: 'पूरी गाइड पढ़ें →', of: (a, b) => `${b} में से ${a}`, me: '— अपना नाम चुनें —', s: [
     ['🌳', 'कुटुंब में स्वागत है', '<p>हमारे परिवार का पेड़ — परिवार के हर सदस्य के देखने के लिए।</p><p>यह यह भी बताता है कि किस रिश्तेदार को क्या कहते हैं — <i>चाचा, बुआ, भाभी, साढ़ू, फूफा…</i></p>'],
     ['🙋', 'पहले, अपना नाम चुनें', '<p><span class="k">View as</span> में अपना नाम चुनें। फिर हर कार्ड पर दिखेगा कि वह व्यक्ति <b>आपका</b> क्या लगता है।</p>', 'me'],
-    ['👆', 'कार्ड पर टैप करें', '<p>किसी पर भी टैप करें — उनकी <b>प्रोफ़ाइल</b> खुलेगी: फ़ोटो, जन्मदिन, कहाँ रहते हैं, पति/पत्नी, माता-पिता, बच्चे। फ़ोटो वाला रूप चाहिए? <span class="k">▭ Classic cards</span> को <span class="k">🖼 Photo cards</span> पर करें।</p><p>सरकाने के लिए खींचें, ज़ूम के लिए पिंच या <span class="k">＋</span> <span class="k">－</span>, सब देखने के लिए <span class="k">Fit</span>। या <span class="k">Search people</span> में नाम लिखें।</p>'],
+    ['👆', 'कार्ड पर टैप करें', '<p>किसी पर भी टैप करें — उनकी <b>प्रोफ़ाइल</b> खुलेगी: फ़ोटो, जन्मदिन, कहाँ रहते हैं, पति/पत्नी, माता-पिता, बच्चे। 🌙 = डार्क मोड। फ़ोटो वाला रूप चाहिए? <span class="k">▭ Classic cards</span> को <span class="k">◉ Photo cards</span> पर करें।</p><p>सरकाने के लिए खींचें, ज़ूम के लिए पिंच या <span class="k">＋</span> <span class="k">－</span>, सब देखने के लिए <span class="k">Fit</span>। या <span class="k">Search people</span> में नाम लिखें।</p>'],
     ['🌿', 'दूसरी शाखाएँ', '<p><span class="k">Tree of</span> से चुनें किसका परिवार दिखे — पिता की तरफ़, ननिहाल, ससुराल।</p><p><span class="k">★ Everyone</span> पूरा परिवार दिखाता है। कार्ड पर <span class="k">↑ family</span> उस व्यक्ति के अपने माता-पिता का पेड़ खोलता है।</p>'],
     ['❓', 'रिश्ता पूछें', '<p><b>Ask: what is B to A?</b> — दो लोग चुनें, रिश्ते का नाम (जैसे <i>चचिया ससुर</i>) और मतलब पाएँ।</p><p><b>Find by relation name</b> — <i>chachi</i> या <i>saddu</i> लिखें और देखें कौन है। फ़ोन पर ये <span class="k">＋ Add &amp; ask</span> में हैं।</p>'],
     ['🗣️', 'अपने शब्द, अपनी भाषा', '<p><i>चाचा</i> की जगह <i>काका</i> कहते हैं? कोई दूसरा नाम टैप करें, या <span class="k">✎ Type my own</span>। आपके फ़ोन पर हर जगह बदल जाएगा।</p><p>किसी रिश्ते के लिए नया शब्द? <b>Dictionary → ➕ Define your own relation word</b>। अंग्रेज़ी या कन्नड़ चाहिए? <span class="k">हिंदी Hindi names</span> को <span class="k">English names</span> या <span class="k">ಕನ್ನಡ Kannada names</span> पर करें।</p>'],
@@ -2108,7 +2172,7 @@ const TOUR = {
   kn: { back: 'ಹಿಂದೆ', next: 'ಮುಂದೆ', done: 'ಶುರು ಮಾಡಿ', no: 'ಇದನ್ನು ಮತ್ತೆ ತೋರಿಸಬೇಡ', full: 'ಪೂರ್ಣ ಮಾರ್ಗದರ್ಶಿ ಓದಿ →', of: (a, b) => `${b} ರಲ್ಲಿ ${a}`, me: '— ನಿಮ್ಮ ಹೆಸರು ಆರಿಸಿ —', s: [
     ['🌳', 'ಕುಟುಂಬಕ್ಕೆ ಸ್ವಾಗತ', '<p>ನಮ್ಮ ಮನೆತನದ ವಂಶವೃಕ್ಷ — ಕುಟುಂಬದ ಎಲ್ಲರೂ ನೋಡಲು.</p><p>ಯಾವ ಸಂಬಂಧಿಕರನ್ನು ಏನೆಂದು ಕರೆಯಬೇಕು ಎಂದೂ ಹೇಳುತ್ತದೆ — <i>ಚಿಕ್ಕಪ್ಪ, ದೊಡ್ಡಪ್ಪ, ಅತ್ತೆ, ಮಾವ, ಭಾವ…</i></p>'],
     ['🙋', 'ಮೊದಲು, ನಿಮ್ಮನ್ನು ಆರಿಸಿ', '<p><span class="k">View as</span> ನಲ್ಲಿ ನಿಮ್ಮ ಹೆಸರು ಆರಿಸಿ. ಆಗ ಪ್ರತಿ ಕಾರ್ಡ್ ಮೇಲೆ ಆ ವ್ಯಕ್ತಿ <b>ನಿಮಗೆ</b> ಏನಾಗಬೇಕು ಎಂದು ಕಾಣುತ್ತದೆ.</p><p>ಕನ್ನಡ ಪದಗಳಿಗೆ ಮೇಲೆ <span class="k">ಕನ್ನಡ Kannada names</span> ಆರಿಸಿ.</p>', 'me'],
-    ['👆', 'ಕಾರ್ಡ್ ಟ್ಯಾಪ್ ಮಾಡಿ', '<p>ಯಾರ ಮೇಲಾದರೂ ಟ್ಯಾಪ್ ಮಾಡಿ — ಅವರ <b>ಪ್ರೊಫೈಲ್</b> ತೆರೆಯುತ್ತದೆ: ಫೋಟೋ, ಹುಟ್ಟುಹಬ್ಬ, ಎಲ್ಲಿ ವಾಸ, ಗಂಡ/ಹೆಂಡತಿ, ತಂದೆ-ತಾಯಿ, ಮಕ್ಕಳು. ಫೋಟೋ ರೂಪ ಬೇಕೇ? <span class="k">▭ Classic cards</span> ಅನ್ನು <span class="k">🖼 Photo cards</span> ಗೆ ಬದಲಿಸಿ.</p><p>ಸರಿಸಲು ಎಳೆಯಿರಿ, ಝೂಮ್‌ಗೆ ಪಿಂಚ್ ಅಥವಾ <span class="k">＋</span> <span class="k">－</span>, ಎಲ್ಲ ನೋಡಲು <span class="k">Fit</span>. ಅಥವಾ <span class="k">Search people</span> ನಲ್ಲಿ ಹೆಸರು ಟೈಪ್ ಮಾಡಿ.</p>'],
+    ['👆', 'ಕಾರ್ಡ್ ಟ್ಯಾಪ್ ಮಾಡಿ', '<p>ಯಾರ ಮೇಲಾದರೂ ಟ್ಯಾಪ್ ಮಾಡಿ — ಅವರ <b>ಪ್ರೊಫೈಲ್</b> ತೆರೆಯುತ್ತದೆ: ಫೋಟೋ, ಹುಟ್ಟುಹಬ್ಬ, ಎಲ್ಲಿ ವಾಸ, ಗಂಡ/ಹೆಂಡತಿ, ತಂದೆ-ತಾಯಿ, ಮಕ್ಕಳು. 🌙 = ಡಾರ್ಕ್ ಮೋಡ್. ಫೋಟೋ ರೂಪ ಬೇಕೇ? <span class="k">▭ Classic cards</span> ಅನ್ನು <span class="k">◉ Photo cards</span> ಗೆ ಬದಲಿಸಿ.</p><p>ಸರಿಸಲು ಎಳೆಯಿರಿ, ಝೂಮ್‌ಗೆ ಪಿಂಚ್ ಅಥವಾ <span class="k">＋</span> <span class="k">－</span>, ಎಲ್ಲ ನೋಡಲು <span class="k">Fit</span>. ಅಥವಾ <span class="k">Search people</span> ನಲ್ಲಿ ಹೆಸರು ಟೈಪ್ ಮಾಡಿ.</p>'],
     ['🌿', 'ಇತರ ಶಾಖೆಗಳು', '<p><span class="k">Tree of</span> ನಿಂದ ಯಾರ ಕುಟುಂಬ ಕಾಣಬೇಕು ಎಂದು ಆರಿಸಿ — ಅಪ್ಪನ ಕಡೆ, ಅಮ್ಮನ ಕಡೆ, ಹೆಂಡತಿಯ ಕಡೆ.</p><p><span class="k">★ Everyone</span> ಇಡೀ ಕುಟುಂಬ ತೋರಿಸುತ್ತದೆ. ಕಾರ್ಡ್‌ನ <span class="k">↑ family</span> ಆ ವ್ಯಕ್ತಿಯ ತಂದೆ-ತಾಯಿಯ ವೃಕ್ಷ ತೆರೆಯುತ್ತದೆ.</p>'],
     ['❓', 'ಸಂಬಂಧ ಕೇಳಿ', '<p><b>Ask: what is B to A?</b> — ಇಬ್ಬರನ್ನು ಆರಿಸಿ, ಸಂಬಂಧದ ಪದ (ಉದಾ. <i>ಮಾವನ ತಮ್ಮ</i>) ಮತ್ತು ಅರ್ಥ ಪಡೆಯಿರಿ.</p><p><b>Find by relation name</b> — <i>chikkamma</i> ಅಥವಾ <i>maava</i> ಟೈಪ್ ಮಾಡಿ ಯಾರು ಎಂದು ನೋಡಿ. ಫೋನ್‌ನಲ್ಲಿ ಇವು <span class="k">＋ Add &amp; ask</span> ನಲ್ಲಿವೆ.</p>'],
     ['🗣️', 'ನಿಮ್ಮ ಪದಗಳು, ನಿಮ್ಮ ಭಾಷೆ', '<p><i>ಅಪ್ಪ</i> ಬದಲು <i>ಅಪ್ಪಾಜಿ</i> ಎನ್ನುತ್ತೀರಾ? ಸಮಾನಾರ್ಥಕ ಪದ ಟ್ಯಾಪ್ ಮಾಡಿ, ಅಥವಾ <span class="k">✎ Type my own</span>. ನಿಮ್ಮ ಫೋನ್‌ನಲ್ಲಿ ಎಲ್ಲ ಕಡೆ ಬದಲಾಗುತ್ತದೆ.</p><p>ಯಾವುದೇ ಸಂಬಂಧಕ್ಕೆ ಹೊಸ ಪದ? <b>Dictionary → ➕ Define your own relation word</b>. ಭಾಷೆ: <span class="k">ಕನ್ನಡ Kannada names</span>, <span class="k">हिंदी Hindi names</span> ಅಥವಾ <span class="k">English names</span>.</p>'],
