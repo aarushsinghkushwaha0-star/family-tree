@@ -288,6 +288,15 @@ body.full #detail{display:none!important}
 body.full #fullBar{display:flex;position:fixed;top:max(10px,env(safe-area-inset-top));right:10px;z-index:31;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:5px;box-shadow:0 6px 20px rgba(0,0,0,.15)}
 #fullBar button{padding:6px 11px;font-size:14px}#fullBar #fbExit{font-weight:600}
 @media (max-width:820px){#sideT,#btmT2,.tabs .btmT{display:none}.pnl{margin-left:0}#fullBar button{padding:8px 12px;font-size:15px}}
+
+#fab{display:none}
+@media (max-width:820px){
+  body.v-tree:not(.full) #fab{display:flex;flex-direction:column;gap:8px;position:fixed;right:12px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:34}
+  #fab button{width:44px;height:44px;border-radius:50%;padding:0;font-size:18px;background:var(--panel);box-shadow:0 4px 14px rgba(0,0,0,.18)}
+  #fab #fabFit{font-size:13px;font-weight:600}
+  .toolbar #zIn,.toolbar #zOut,.toolbar #zFit,.toolbar .pnl{display:none}
+  .toolbar #tStyle,.toolbar #lang{flex:1 1 40%;order:0;min-width:0}
+}
 </style>
 </head>
 <body>
@@ -401,6 +410,7 @@ body.full #fullBar{display:flex;position:fixed;top:max(10px,env(safe-area-inset-
   </div>
 </main>
 </div>
+<div id="fab"><button id="fabIn" title="Zoom in">＋</button><button id="fabOut" title="Zoom out">－</button><button id="fabFit" title="Fit the whole tree">Fit</button><button id="fabFull" title="Full view">⛶</button></div>
 <div id="fullBar"><button id="fbIn" title="Zoom in">＋</button><button id="fbOut" title="Zoom out">－</button><button id="fbFit">Fit</button><button id="fbExit" title="Leave full view">✕ Exit</button></div>
 <nav id="mnav"><button data-v="tree" class="on"><b>🌳</b>Tree</button><button data-v="tools"><b>＋</b>Add &amp; ask</button><button data-v="list"><b>☰</b>Relations</button></nav>
 <div class="modal" id="crop"><div class="mbox">
@@ -1763,6 +1773,7 @@ function renderTree() {
   }
   if (ZOOM == null) ZOOM = Math.max(.8, Math.min(1, (wrap.clientWidth - 10) / L.W));
   wrap.dataset.w = L.W; wrap.dataset.h = L.H;
+  if (!renderTree.centred && ME && VISIBLE.has(ME)) { renderTree.centred = true; requestAnimationFrame(() => centerOn(ME)); }
   wrap.innerHTML = `<svg width="${L.W * ZOOM}" height="${L.H * ZOOM}" viewBox="0 0 ${L.W} ${L.H}"><defs><clipPath id="avClip"><circle cx="30" cy="30" r="21"/></clipPath><clipPath id="archClip"><path d="${ARCH}"/></clipPath><clipPath id="cirClip"><circle cx="56" cy="44" r="44"/></clipPath></defs>${bands}${lines}${nodesSvg}</svg>`;
   wrap.querySelectorAll('.node,.petc').forEach(n => n.onclick = () => { SEL = n.dataset.id; renderDetail(); renderTree(); if (!isPet(SEL)) openProfile(SEL); });
   wrap.querySelectorAll('.pbadge').forEach(b => b.onclick = e => { e.stopPropagation(); SEL = b.dataset.pet; renderDetail(); renderTree(); if (matchMedia('(max-width: 900px)').matches) setView('tree'); $('#detail').scrollIntoView({ block: 'start', behavior: 'smooth' }); });
@@ -2149,7 +2160,7 @@ $('#tStyle').value = STYLE;
 $('#tStyle').onchange = () => { STYLE = $('#tStyle').value; localStorage.setItem('kutumb-style', STYLE); applyStyle(); ZOOM = null; renderTree(); };
 $('#lang').value = LANG;
 $('#lang').onchange = () => { LANG = $('#lang').value; localStorage.setItem('kutumb-lang', LANG); renderAll(); if ($('#askOut').innerHTML) $('#askGo').click(); };
-$('#treeRoot').onchange = () => { ROOT = $('#treeRoot').value; renderTree(); $('#treeWrap').scrollTo(0, 0); };
+$('#treeRoot').onchange = () => { ROOT = $('#treeRoot').value; renderTree(); $('#treeWrap').scrollTo(0, 0); if (ME && VISIBLE.has(ME)) centerOn(ME); };
 // Zoom the chart to nz, keeping the point (mx, my) of the view (default: its centre) where it is.
 function zoomAt(nz, mx, my) {
   const w = $('#treeWrap'), svg = w.querySelector('svg'); if (!svg || ZOOM == null) return;
@@ -2174,6 +2185,14 @@ function setFull(on) {
 $('#sideT').onclick = () => setSide(!document.body.classList.contains('noside'));
 $('#btmT').onclick = $('#btmT2').onclick = e => { e.stopPropagation(); setBtm(!document.body.classList.contains('nobtm')); };
 $('#zFull').onclick = () => setFull(!document.body.classList.contains('full'));
+$('#fabIn').onclick = () => $('#zIn').click(); $('#fabOut').onclick = () => $('#zOut').click(); $('#fabFit').onclick = () => $('#zFit').click(); $('#fabFull').onclick = () => setFull(true);
+// Bring a person's card to the middle of the view.
+function centerOn(id) {
+  const w = $('#treeWrap'), el = w.querySelector(`.node[data-id="${id}"]`); if (!el) return;
+  const r = el.getBoundingClientRect(), wr = w.getBoundingClientRect();
+  w.scrollLeft += r.left + r.width / 2 - (wr.left + w.clientWidth / 2);
+  w.scrollTop += r.top + r.height / 2 - (wr.top + w.clientHeight / 2);
+}
 $('#fbExit').onclick = () => setFull(false);
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('full')) setFull(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('full') && !PROF && !CBX_OPEN && !$('.modal.on')) setFull(false); });
