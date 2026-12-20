@@ -16,7 +16,7 @@ header .sub{color:var(--mute);font-size:12px}
 header .sp{flex:1}
 .search{position:relative;width:260px}
 .search .dd{position:absolute;top:36px;left:0;right:0;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.08);z-index:20;display:none;max-height:300px;overflow:auto}
-.search .dd div{padding:7px 10px;cursor:pointer}.search .dd div:hover{background:var(--acc2)}
+.search .dd div{padding:7px 10px;cursor:pointer}.search .dd small{display:block;color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.search .dd div:hover{background:var(--acc2)}
 button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 12px;cursor:pointer;color:var(--ink)}
 button:hover{background:#f3f4f7}
 button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
@@ -75,6 +75,7 @@ main{display:grid;grid-template-rows:auto 1fr 280px;overflow:hidden;min-width:0}
 .pclose{position:absolute;top:10px;right:12px;background:none;border:none;color:var(--psb);font-size:24px;line-height:1;padding:4px}.pclose:hover{color:var(--phd);background:none}
 .pph{width:180px;height:180px;margin:0 auto 18px;border-radius:20px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:56px;font-weight:700;color:#fff}
 .pph img{width:100%;height:100%;object-fit:cover}.pph.m{background:linear-gradient(145deg,#3b5bdb,#1e3a8a)}.pph.f{background:linear-gradient(145deg,#d6336c,#8a1c4a)}
+.pnk{margin-top:2px;color:var(--psb);font-size:15px;font-style:italic}
 .pnm{margin:0;font-size:27px;font-weight:700;color:var(--phd);letter-spacing:-.01em;text-transform:none}
 .psub{margin-top:6px;color:var(--psb);font-size:15.5px}.pab{margin-top:6px;color:var(--ptx);font-size:14.5px;font-style:italic}
 .prows{text-align:left;margin:20px 6px 18px;display:flex;flex-direction:column;gap:12px}
@@ -315,7 +316,7 @@ body.full #fullBar{display:flex;position:fixed;top:max(10px,env(safe-area-inset-
 <header>
   <h1>🌳 Kutumb</h1><span class="sub">Family tree · Indian kinship (UP / Bihar)</span>
   <span class="sp"></span>
-  <div class="search"><input id="q" placeholder="Search people…" autocomplete="off"><div class="dd" id="qdd"></div></div>
+  <div class="search"><input id="q" placeholder="Search name, nickname, place…" autocomplete="off"><div class="dd" id="qdd"></div></div>
   <span class="cloud" id="cloud"></span><span id="who"></span>
   <div class="hbtns"><button id="btnTheme" class="sm" title="Dark / light mode">🌙</button><a href="guide/" id="btnGuide" class="hbtn" title="Quick tour of Kutumb">❓ Guide</a><button id="btnHistory" class="shared-only">🕘 History</button><button id="btnEditors" class="owner-only">👥 Editors<span class="badge" id="reqBadge"></span></button><button id="btnAuth" class="shared-only sm">Sign in</button><button id="btnSample" class="local-only">Load sample family</button>
   <button id="btnExport">Export</button>
@@ -335,6 +336,7 @@ body.full #fullBar{display:flex;position:fixed;top:max(10px,env(safe-area-inset-
     <div id="apNew">
     <label>Name</label><input id="apName" placeholder="e.g. Ramesh Singh">
     <label class="chk"><input type="checkbox" id="apLate"> Late (passed away) — shows “Late” before the name</label>
+    <label>Nicknames (optional)</label><input id="apNick" maxlength="80" placeholder="e.g. Munna, Pappu">
     <div class="row">
       <div><label>Gender</label><select id="apGender"><option value="M">Male</option><option value="F">Female</option></select></div>
       <div><label>Birth year</label><input id="apYear" type="number" placeholder="optional"></div>
@@ -546,8 +548,28 @@ class BPlusTree {
    syn    : norm(word) | canonical → canonical (synonym lookup + autocomplete) */
 const DB = {
   people: new BPlusTree('people', 16), names: new BPlusTree('names', 16), edges: new BPlusTree('edges', 16),
-  rules: new BPlusTree('rules', 16), syn: new BPlusTree('synonyms', 16), seq: 1,
+  rules: new BPlusTree('rules', 16), syn: new BPlusTree('synonyms', 16), words: new BPlusTree('words', 16), seq: 1,
 };
+// Search index. Key: word + \x01 + field (n name, k nickname, l place, a about) + \x01 + id → id.
+// Rebuilt from the people tree whenever the page redraws (a few hundred people: well under a millisecond per word).
+const foldW = t => (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const wordsOf = t => foldW(t).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+function indexWords() {
+  DB.words.clear();
+  for (const [, p] of DB.people.entries()) for (const [f, t] of [['n', p.name], ['k', p.nk], ['l', p.pl], ['a', p.ab]])
+    for (const w of new Set(wordsOf(t))) DB.words.insert(w + '\x01' + f + '\x01' + p.id, p.id);
+}
+// People matching every typed word (as the start of some word); best field first: name, nickname, place, about.
+function searchPeople(q, max = 12) {
+  const qs = wordsOf(q); if (!qs.length) return [];
+  let hit = null;
+  for (const w of qs) {
+    const m = new Map();
+    for (const [k, id] of DB.words.prefix(w)) { const f = k.split('\x01')[1]; if (!m.has(id) || 'nkla'.indexOf(f) < 'nkla'.indexOf(m.get(id))) m.set(id, f); }
+    hit = hit ? new Map([...hit].filter(([id]) => m.has(id)).map(([id, f]) => [id, 'nkla'.indexOf(m.get(id)) < 'nkla'.indexOf(f) ? m.get(id) : f])) : m;
+  }
+  return [...hit].sort((a, b) => 'nkla'.indexOf(a[1]) - 'nkla'.indexOf(b[1]) || P(a[0]).name.localeCompare(P(b[0]).name)).slice(0, max).map(([id, f]) => ({ id, f }));
+}
 const P = id => DB.people.get(id);
 const gender = id => P(id).gender;
 const scan = pre => { const o = []; for (const [k, v] of DB.edges.prefix(pre)) o.push({ id: k.slice(pre.length), v }); return o; };
@@ -586,13 +608,13 @@ function addPerson(name, g, by) {
   DB.people.insert(id, p); DB.names.insert(name.toLowerCase() + '\x01' + id, id);
   return id;
 }
-function updatePerson(id, { name, gender: g, by, bd, pl, ab, lt }) {
+function updatePerson(id, { name, gender: g, by, bd, pl, ab, lt, nk }) {
   const p = P(id);
   if (lt !== undefined) { if (lt) p.lt = true; else delete p.lt; }
   if (name && name.trim() !== p.name) { DB.names.delete(p.name.toLowerCase() + '\x01' + id); p.name = name.trim(); DB.names.insert(p.name.toLowerCase() + '\x01' + id, id); }
   if (g) p.gender = g; p.by = by ? +by : null;
   if (bd !== undefined) { if (bd) p.bd = bd; else delete p.bd; }
-  for (const [k, v, max] of [['pl', pl, 80], ['ab', ab, 160]]) if (v !== undefined) { const t = (v || '').replace(/\s+/g, ' ').trim().slice(0, max); if (t) p[k] = t; else delete p[k]; }
+  for (const [k, v, max] of [['pl', pl, 80], ['ab', ab, 160], ['nk', nk, 80]]) if (v !== undefined) { const t = (v || '').replace(/\s+/g, ' ').trim().slice(0, max); if (t) p[k] = t; else delete p[k]; }
 }
 // Birthday kept as "MM-DD" (day and month only; the year lives in p.by).
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -1261,14 +1283,14 @@ const canEdit = () => !PREVIEW && (!SHARED || IS_EDITOR);   // shared tree: appr
 function setCloud(state, msg) { const c = $('#cloud'); c.className = 'cloud ' + state; c.textContent = msg; }
 // A change = diff of the tree before and after; only changed rows are sent.
 function snap() { const d = exportData(); return { people: new Map(d.people.map(p => [p.id, JSON.stringify(p)])), edges: new Map(d.edges.map(e => [e.slice(0, 3).join('|'), e])) }; }
-const toRow = p => ({ id: p.id, name: p.name, gender: p.gender, birth_year: p.by ?? null, birth_md: p.bd ?? null, kind: p.kind ?? null, species: p.sp ?? null, place: p.pl ?? null, about: p.ab ?? null, late: p.lt ? true : null, photo: p.photo ?? null });
+const toRow = p => ({ id: p.id, name: p.name, gender: p.gender, birth_year: p.by ?? null, birth_md: p.bd ?? null, kind: p.kind ?? null, species: p.sp ?? null, place: p.pl ?? null, about: p.ab ?? null, late: p.lt ? true : null, nick: p.nk ?? null, photo: p.photo ?? null });
 async function fetchAll(table) {
   const out = [];
   for (let i = 0; ; i += 1000) { const { data, error } = await sb.from(table).select('*').range(i, i + 999); if (error) throw error; out.push(...data); if (data.length < 1000) return out; }
 }
 async function cloudLoad() {
   const [pp, ee] = await Promise.all([fetchAll('people'), fetchAll('edges')]);
-  importData({ people: pp.map(r => ({ id: r.id, name: r.name, gender: r.gender, by: r.birth_year, ...(r.birth_md ? { bd: r.birth_md } : {}), ...(r.kind ? { kind: r.kind, sp: r.species } : {}), ...(r.place ? { pl: r.place } : {}), ...(r.about ? { ab: r.about } : {}), ...(r.late ? { lt: true } : {}), ...(r.photo ? { photo: r.photo } : {}) })), edges: ee.map(r => [r.t, r.a, r.b, r.status]) });
+  importData({ people: pp.map(r => ({ id: r.id, name: r.name, gender: r.gender, by: r.birth_year, ...(r.birth_md ? { bd: r.birth_md } : {}), ...(r.kind ? { kind: r.kind, sp: r.species } : {}), ...(r.place ? { pl: r.place } : {}), ...(r.about ? { ab: r.about } : {}), ...(r.late ? { lt: true } : {}), ...(r.nick ? { nk: r.nick } : {}), ...(r.photo ? { photo: r.photo } : {}) })), edges: ee.map(r => [r.t, r.a, r.b, r.status]) });
   LOADED = true;
 }
 function cloudPush(before, after) {
@@ -1298,7 +1320,7 @@ function summarize(before, after, pUp, pDel, eUp, eDel) {
     const old = before.people.get(r.id);
     if (!old) { out.push('Added ' + r.name); continue; }
     const o = JSON.parse(old), n = JSON.parse(after.people.get(r.id));
-    const photoOnly = o.name === n.name && o.gender === n.gender && o.by === n.by && o.bd === n.bd && o.sp === n.sp && o.pl === n.pl && o.ab === n.ab && o.lt === n.lt;
+    const photoOnly = o.name === n.name && o.gender === n.gender && o.by === n.by && o.bd === n.bd && o.sp === n.sp && o.pl === n.pl && o.ab === n.ab && o.lt === n.lt && o.nk === n.nk;
     out.push((photoOnly ? (n.photo ? 'Photo: ' : 'Removed photo: ') : 'Edited ') + n.name);
   }
   for (const id of pDel) out.push('Removed ' + nm(before.people, id));
@@ -1340,7 +1362,7 @@ async function previewVersion(id) {
     (r.data || []).forEach(x => photos[x.hash] = x.data);
   }
   PREVIEW = id; $('#hiModal').classList.remove('on'); document.body.classList.add('preview');
-  importData({ people: data.data.people.map(p => ({ id: p.id, name: p.name, gender: p.gender, by: p.by, ...(p.bd ? { bd: p.bd } : {}), ...(p.kind ? { kind: p.kind, sp: p.sp } : {}), ...(p.pl ? { pl: p.pl } : {}), ...(p.ab ? { ab: p.ab } : {}), ...(p.lt ? { lt: true } : {}), ...(p.ph && photos[p.ph] ? { photo: photos[p.ph] } : {}) })), edges: data.data.edges });
+  importData({ people: data.data.people.map(p => ({ id: p.id, name: p.name, gender: p.gender, by: p.by, ...(p.bd ? { bd: p.bd } : {}), ...(p.kind ? { kind: p.kind, sp: p.sp } : {}), ...(p.pl ? { pl: p.pl } : {}), ...(p.ab ? { ab: p.ab } : {}), ...(p.lt ? { lt: true } : {}), ...(p.nk ? { nk: p.nk } : {}), ...(p.ph && photos[p.ph] ? { photo: photos[p.ph] } : {}) })), edges: data.data.edges });
   const when = new Date(data.updated_at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   $('#pvBar').innerHTML = `<span>Viewing version <b>#${id}</b> · ${when}</span>
     ${IS_OWNER ? '<button class="pri sm" id="pvRestore">Restore this version</button>' : ''}
@@ -1462,15 +1484,16 @@ function focusOn(id) {
   showTreeOf(ROOT, f || id);
 }
 
+const kwAttr = id => { const p = P(id), k = [p.nk, p.pl].filter(Boolean).join(' '); return k ? ` data-k="${esc(k)}"` : ''; };
 function fillSelects() {
   const ids = allIds();
   for (const s of $$('select.people')) {
     const v = s.value;
-    s.innerHTML = (s.id === 'apOf' ? '<option value="">—</option>' : '') + ids.map(id => `<option value="${id}">${esc(label(id))}</option>`).join('');
+    s.innerHTML = (s.id === 'apOf' ? '<option value="">—</option>' : '') + ids.map(id => `<option value="${id}"${kwAttr(id)}>${esc(label(id))}</option>`).join('');
     if (ids.includes(v)) s.value = v;
   }
   const w = $('#apWho').value;
-  $('#apWho').innerHTML = '<option value="">＋ A new person</option><optgroup label="Already in the tree">' + ids.filter(id => !isPet(id)).map(id => `<option value="${id}">${esc(label(id))}</option>`).join('') + '</optgroup>';
+  $('#apWho').innerHTML = '<option value="">＋ A new person</option><optgroup label="Already in the tree">' + ids.filter(id => !isPet(id)).map(id => `<option value="${id}"${kwAttr(id)}>${esc(label(id))}</option>`).join('') + '</optgroup>';
   if (w && P(w)) $('#apWho').value = w; else whoChanged();
   if (ME && P(ME)) $('#viewAs').value = ME;
   if (!$('#askA').value && ME) $('#askA').value = ME;
@@ -1834,6 +1857,7 @@ function renderDetail() {
     <label class="chk ed"><input type="checkbox" id="dLate"${p.lt ? ' checked' : ''}> Late (passed away) — shows “Late” before the name</label>
     <div class="row mt ed"><select id="dGender"><option value="M">Male</option><option value="F">Female</option></select><input id="dYear" type="number" placeholder="Birth year" value="${p.by ?? ''}"></div>
     <div class="row mt ed bd-row"><span class="muted" style="flex:0 0 auto;align-self:center">Birthday</span>${bdSelects('d', p.bd)}</div>
+    <input id="dNick" class="ed mt" maxlength="80" placeholder="Nicknames (e.g. Munna, Pappu)" value="${esc(p.nk || '')}">
     <input id="dPlace" class="ed mt" maxlength="80" placeholder="Lives in (e.g. Patna, Bihar)" value="${esc(p.pl || '')}">
     <input id="dAbout" class="ed mt" maxlength="160" placeholder="About (e.g. Retired teacher, loves gardening)" value="${esc(p.ab || '')}">
     <div class="row mt"><button class="pri ed" id="dSave">Save</button><button id="dProf">Profile</button><button id="dMe">View as</button><button class="danger ed" id="dDel">Delete</button></div>
@@ -1856,7 +1880,7 @@ function renderDetail() {
   $('#dClose').onclick = () => { SEL = null; renderDetail(); renderTree(); };
   $('#dAddPet').onclick = () => { $('#ptOwn').value = SEL; setView('tools'); $('#petCard').scrollIntoView({ block: 'start' }); $('#ptName').focus(); };
   $('#dAddRel').onclick = () => { setView('tools'); $('#addCard').scrollIntoView({ block: 'start' }); $('#apWho').focus(); };
-  $('#dSave').onclick = () => act(() => updatePerson(SEL, { name: $('#dName').value, gender: $('#dGender').value, by: $('#dYear').value, bd: makeBd($('#dD').value, $('#dM').value), pl: $('#dPlace').value, ab: $('#dAbout').value, lt: $('#dLate').checked }));
+  $('#dSave').onclick = () => act(() => updatePerson(SEL, { name: $('#dName').value, gender: $('#dGender').value, by: $('#dYear').value, bd: makeBd($('#dD').value, $('#dM').value), pl: $('#dPlace').value, ab: $('#dAbout').value, lt: $('#dLate').checked, nk: $('#dNick').value }));
   $('#dProf').onclick = () => openProfile(SEL);
   $('#dMe').onclick = () => { ME = SEL; save(); renderAll(); };
   $('#dDel').onclick = () => { if (confirm('Delete ' + p.name + ' and all their links?')) act(() => { deletePerson(SEL); if (ME === SEL) ME = allIds()[0] || null; SEL = null; }); };
@@ -1891,7 +1915,7 @@ function openProfile(id) {
   const row = (k, html) => `<div class="prow">${ico(k)}<span>${html}</span></div>`;
   $('#pfBody').innerHTML = `
     <div class="pph ${p.gender === 'M' ? 'm' : 'f'}">${p.photo ? `<img src="${p.photo}" alt="">` : `<span>${esc(initials(p.name))}</span>`}</div>
-    <h2 class="pnm">${esc(dn(p))}</h2>
+    <h2 class="pnm">${esc(dn(p))}</h2>${p.nk ? `<div class="pnk">“${esc(p.nk)}”</div>` : ''}
     ${sub ? `<div class="psub">${esc(sub)}</div>` : ''}${p.ab ? `<div class="pab">${esc(p.ab)}</div>` : ''}
     <div class="prows">
       ${born ? row('cake', 'Born ' + esc(born) + (nb ? ` <span class="pdim">· ${nb.days === 0 ? 'birthday today 🎂' : 'birthday in ' + nb.days + ' day' + (nb.days > 1 ? 's' : '')}</span>` : '')) : ''}
@@ -2080,7 +2104,7 @@ function renderTab() {
     body.querySelector('#prefReset')?.addEventListener('click', () => { for (const k of Object.keys(PREF)) if (k.startsWith(lg + ':')) delete PREF[k]; localStorage.setItem('kutumb-pref', JSON.stringify(PREF)); renderAll(); });
     const inp = body.querySelector('#dictQ'); inp.oninput = () => { renderTab(); const i = $('#dictQ'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); };
   } else {
-    const trees = [DB.people, DB.names, DB.edges, DB.rules, DB.syn];
+    const trees = [DB.people, DB.names, DB.words, DB.edges, DB.rules, DB.syn];
     const pick = body.querySelector('#idxPick')?.value || 'edges', t = trees.find(x => x.name === pick);
     const lv = t.levels();
     body.innerHTML = `<div class="stats">${trees.map(x => { const s = x.stats(); return `<div class="stat"><b>${x.name}</b><span>${s.size} keys · height ${s.height} · ${s.nodes} nodes · ${s.leaves} leaves · order ${s.order}</span></div>`; }).join('')}</div>
@@ -2094,7 +2118,7 @@ function renderTab() {
 
 function renderAll() {
   if (ME && !P(ME) && (!SHARED || LOADED)) ME = null; if (!ME && (!SHARED || LOADED)) ME = allIds()[0] || null;
-  fillSelects(); renderTree(); renderDetail(); renderTab(); renderBirthdays(); checkPhotos();
+  indexWords(); fillSelects(); renderTree(); renderDetail(); renderTab(); renderBirthdays(); checkPhotos();
 }
 /* ---------- blurry-photo note ----------
    Photos added before 20 Dec 2026 were saved at 160×160 and look blurry on the profile card.
@@ -2180,7 +2204,8 @@ $('#apAdd').onclick = () => { let added = null; act(() => {
   if (PENDING_PHOTO) P(id).photo = PENDING_PHOTO;
   if (bd) P(id).bd = bd;
   if ($('#apLate').checked) P(id).lt = true;
-  $('#apLate').checked = false;
+  if ($('#apNick').value.trim()) updatePerson(id, { name: P(id).name, by: P(id).by, nk: $('#apNick').value });
+  $('#apLate').checked = false; $('#apNick').value = '';
   $('#apName').value = ''; $('#apYear').value = ''; $('#apD').value = ''; $('#apM').value = ''; setPending(null); toast('Added ' + P(id).name);
   if (rel === 'husband' || rel === 'wife') added = [of, id];
 }); if (added) askKids(...added); };
@@ -2260,8 +2285,9 @@ $('#file').onchange = async e => { const f = e.target.files[0]; if (!f) return; 
 $('#q').oninput = () => {
   const v = $('#q').value.trim().toLowerCase(), dd = $('#qdd');
   if (!v) { dd.style.display = 'none'; return; }
-  const hits = []; for (const [, id] of DB.names.prefix(v)) { hits.push(id); if (hits.length > 10) break; }
-  dd.innerHTML = hits.length ? hits.map(id => `<div data-id="${id}">${esc(label(id))}</div>`).join('') : '<div class="muted">No match (prefix search)</div>';
+  const why = (id, f) => { const p = P(id); return f === 'k' ? 'aka ' + p.nk : f === 'l' ? '📍 ' + p.pl : f === 'a' ? p.ab : p.nk ? 'aka ' + p.nk : ''; };
+  const hits = searchPeople(v);
+  dd.innerHTML = hits.length ? hits.map(({ id, f }) => `<div data-id="${id}">${esc(label(id))}${why(id, f) ? `<small>${esc(why(id, f))}</small>` : ''}</div>`).join('') : '<div class="muted">No one found by name, nickname, place or “about”.</div>';
   dd.style.display = 'block';
   dd.querySelectorAll('[data-id]').forEach(d => d.onclick = () => { SEL = d.dataset.id; dd.style.display = 'none'; $('#q').value = ''; renderDetail(); focusOn(SEL); });
 };
@@ -2461,8 +2487,8 @@ function comboize(sel) {
     const words = foldTxt(q).split(/\s+/).filter(Boolean);
     let html = '', grp = null; items = [];
     for (const o of sel.options) {
-      const t = o.text, ft = foldTxt(t);
-      if (words.length && (!o.value || !words.every(w => ft.includes(w)))) continue;
+      const t = o.text, ft = foldTxt(t), fk = ft + ' ' + foldTxt(o.dataset.k || '');
+      if (words.length && (!o.value || !words.every(w => fk.includes(w)))) continue;
       const g = o.parentElement.tagName === 'OPTGROUP' ? o.parentElement.label : null;
       if (g !== grp) { grp = g; if (g) html += `<div class="cbg">${esc(g)}</div>`; }
       let shown = esc(t);
