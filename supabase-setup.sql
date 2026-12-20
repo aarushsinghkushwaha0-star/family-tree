@@ -441,3 +441,38 @@ begin
 end $$;
 revoke execute on function current_snapshot(), restore_version(bigint) from public;
 grant execute on function restore_version(bigint) to authenticated;
+
+-- ===== Village (added later): ancestral village / gaon, searchable =====
+alter table people add column if not exists village text check (char_length(village) <= 80);
+
+create or replace function current_snapshot() returns jsonb
+  language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'people', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', name, 'gender', gender, 'by', birth_year, 'bd', birth_md, 'kind', kind, 'sp', species,
+                         'pl', place, 'ab', about, 'lt', late, 'nk', nick, 'vg', village,
+                         'ph', case when photo is null then null else md5(photo) end) order by id) from people), '[]'::jsonb),
+    'edges',  coalesce((select jsonb_agg(jsonb_build_array(t, a, b, status) order by t, a, b) from edges), '[]'::jsonb))
+$$;
+
+create or replace function restore_version(v bigint) returns bigint
+  language plpgsql security definer set search_path = public as $$
+declare snap jsonb; new_id bigint;
+begin
+  if not is_owner() then raise exception 'Only the owner can restore a version'; end if;
+  select data into snap from versions where id = v;
+  if snap is null then raise exception 'Version % not found', v; end if;
+  insert into photos (hash, data) select md5(photo), photo from people where photo is not null on conflict do nothing;
+  delete from edges where true;
+  delete from people where true;
+  insert into people (id, name, gender, birth_year, birth_md, kind, species, place, about, late, nick, village, photo)
+    select x ->> 'id', x ->> 'name', x ->> 'gender', (x ->> 'by')::int, x ->> 'bd', x ->> 'kind', x ->> 'sp', x ->> 'pl', x ->> 'ab', (x ->> 'lt')::boolean, x ->> 'nk', x ->> 'vg', ph.data
+    from jsonb_array_elements(snap -> 'people') x left join photos ph on ph.hash = x ->> 'ph';
+  insert into edges (t, a, b, status)
+    select e ->> 0, e ->> 1, e ->> 2, e ->> 3 from jsonb_array_elements(snap -> 'edges') e;
+  insert into versions (author, session, summary, people_count, data)
+  values ('Owner', 'restore', 'Restored version #' || v, jsonb_array_length(snap -> 'people'), snap)
+  returning id into new_id;
+  return new_id;
+end $$;
+revoke execute on function current_snapshot(), restore_version(bigint) from public;
+grant execute on function restore_version(bigint) to authenticated;
