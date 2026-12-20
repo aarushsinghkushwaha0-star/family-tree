@@ -7,7 +7,7 @@ create table if not exists people (
   gender      text not null check (gender in ('M', 'F')),
   birth_year  int,
   birth_md    text check (birth_md ~ '^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'),   -- birthday 'MM-DD'
-  photo       text,                 -- small 160×160 JPEG as a data URL (~8 KB)
+  photo       text,                 -- 600×600 WebP/JPEG as a data URL (~40–70 KB; older ones are 160×160)
   updated_at  timestamptz not null default now()
 );
 

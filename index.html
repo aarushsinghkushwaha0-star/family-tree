@@ -1214,9 +1214,12 @@ function openCropper(img) {
     $('#cropCancel').onclick = () => close(null);
     $('#crop').onclick = e => { if (e.target.id === 'crop') close(null); };
     $('#cropOk').onclick = () => {
-      const S = 160, out = document.createElement('canvas'), sc = s0 * z; out.width = out.height = S;
-      out.getContext('2d').drawImage(src, -x / sc, -y / sc, V / sc, V / sc, 0, 0, S, S);
-      close(out.toDataURL('image/jpeg', .85));
+      // 600×600 stays sharp on the profile card even on 3× phone screens; WebP where the browser can make it, else JPEG.
+      const S = 600, out = document.createElement('canvas'), sc = s0 * z, g = out.getContext('2d'); out.width = out.height = S;
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+      g.drawImage(src, -x / sc, -y / sc, V / sc, V / sc, 0, 0, S, S);
+      const webp = out.toDataURL('image/webp', .82);
+      close(webp.startsWith('data:image/webp') ? webp : out.toDataURL('image/jpeg', .86));
     };
     $('#crop').classList.add('on'); setSrc(fromImg());
   });
