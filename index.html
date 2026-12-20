@@ -297,6 +297,12 @@ body.full #fullBar{display:flex;position:fixed;top:max(10px,env(safe-area-inset-
   .toolbar #zIn,.toolbar #zOut,.toolbar #zFit,.toolbar .pnl{display:none}
   .toolbar #tStyle,.toolbar #lang{flex:1 1 40%;order:0;min-width:0}
 }
+
+/* profile: the action buttons stay pinned to the bottom of the card, so Edit is always in reach */
+.pacts{position:sticky;bottom:-22px;margin:14px -26px -22px;padding:10px 26px calc(14px + env(safe-area-inset-bottom));background:var(--pbg);border-top:1px solid var(--pbd)}
+.pacts .pbtn{margin-top:8px}.prow2{display:flex;gap:8px}.prow2 .pbtn{flex:1;font-size:14.5px;padding:11px 8px;gap:8px;min-width:0}
+.ptop{position:absolute;top:12px;left:14px;background:var(--pbb);border:1px solid var(--pbl);color:var(--plk);border-radius:99px;padding:5px 12px;font-size:13.5px;font-weight:600;z-index:2}
+.ptop:hover{background:var(--pbh)}
 </style>
 </head>
 <body>
@@ -460,7 +466,7 @@ body.full #fullBar{display:flex;position:fixed;top:max(10px,env(safe-area-inset-
   <div class="tnav"><label class="tno"><input type="checkbox" id="tNo"><span id="tNoL"></span></label><span class="sp"></span><button id="tBack"></button><button class="pri" id="tNext"></button></div>
   <a class="tfull" id="tFull" href="guide/"></a>
 </div></div>
-<div class="modal" id="profile"><div class="pcard" role="dialog" aria-modal="true"><button class="pclose" id="pfClose" title="Close">×</button><div id="pfBody"></div></div></div>
+<div class="modal" id="profile"><div class="pcard" role="dialog" aria-modal="true"><button class="pclose" id="pfClose" title="Close">×</button><span id="pfTop"></span><div id="pfBody"></div></div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -1886,9 +1892,13 @@ function openProfile(id) {
       ${pets.length ? row('paw', pets.map(q => petIcon(q) + ' ' + esc(P(q).name)).join(', ')) : ''}
       ${r ? `<div class="pmean">${esc(r.en)}${r.hint ? ' · ' + esc(r.hint) : ''}</div>` : ''}
     </div>
-    <button class="pbtn acc" id="pfTree">${ico('tree')}Open family tree</button>
-    ${id !== ME ? `<button class="pbtn" id="pfMe">${ico('eye')}View the tree as ${esc(p.name.split(' ')[0])}</button>` : ''}
-    ${canEdit() ? `<button class="pbtn" id="pfEdit">${ico('edit')}Edit details</button>` : ''}`;
+    <div class="pacts">
+    ${canEdit() ? `<button class="pbtn acc" id="pfEdit">${ico('edit')}Edit details</button>` : SHARED && !PREVIEW ? `<button class="pbtn" id="pfSign">${ico('edit')}${USER ? 'Ask for edit access' : 'Sign in to edit'}</button>` : ''}
+    <div class="prow2"><button class="pbtn" id="pfTree">${ico('tree')}Family tree</button>
+    ${id !== ME ? `<button class="pbtn" id="pfMe">${ico('eye')}View as ${esc(p.name.split(' ')[0])}</button>` : ''}</div></div>`;
+  $('#pfTop').innerHTML = canEdit() ? `<button class="ptop" id="pfEdit2" title="Edit ${esc(p.name)}">✎ Edit</button>` : '';
+  if ($('#pfEdit2')) $('#pfEdit2').onclick = () => $('#pfEdit').click();
+  if ($('#pfSign')) $('#pfSign').onclick = () => { closeProfile(); if (USER) showNotice(true); else $('#login').classList.add('on'); };
   $('#profile').classList.add('on');
   $('#pfBody').querySelectorAll('[data-pf]').forEach(a => a.onclick = e => { e.preventDefault(); SEL = a.dataset.pf; renderDetail(); renderTree(); openProfile(a.dataset.pf); });
   $('#pfTree').onclick = () => { closeProfile(); SEL = id; setView('tree'); renderDetail(); showTreeOf(parentsOf(id).length ? topAncestor(id) : rootHead(id), id); };
