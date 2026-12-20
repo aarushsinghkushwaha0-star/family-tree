@@ -303,6 +303,12 @@ body.full #fullBar{display:flex;position:fixed;top:max(10px,env(safe-area-inset-
 .pacts .pbtn{margin-top:8px}.prow2{display:flex;gap:8px}.prow2 .pbtn{flex:1;font-size:14.5px;padding:11px 8px;gap:8px;min-width:0}
 .ptop{position:absolute;top:12px;left:14px;background:var(--pbb);border:1px solid var(--pbl);color:var(--plk);border-radius:99px;padding:5px 12px;font-size:13.5px;font-weight:600;z-index:2}
 .ptop:hover{background:var(--pbh)}
+
+#phNote{flex:1 1 100%;order:20;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;background:#fff7e6;border:1px solid #fde3b0;border-radius:10px;padding:7px 10px;font-size:13px;line-height:1.4}
+#phNote>span:first-child{flex:1 1 300px}.phb{display:flex;gap:6px;flex:none}
+.phl{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:4px 6px;max-height:120px;overflow:auto}.phl a{background:var(--panel);border:1px solid #fde3b0;border-radius:99px;padding:2px 10px;text-decoration:none;color:var(--ink);font-size:12.5px}.phl a:hover{border-color:var(--acc);color:var(--acc)}
+.dark #phNote{background:#2a2414;border-color:#5a4a1e;color:#f1e2bf}.dark .phl a{border-color:#5a4a1e}
+@media (max-width:820px){#phNote{font-size:12.5px;padding:6px 8px}}
 </style>
 </head>
 <body>
@@ -403,6 +409,7 @@ body.full #fullBar{display:flex;position:fixed;top:max(10px,env(safe-area-inset-
     <button class="sm" id="zIn">＋</button><button class="sm" id="zOut">－</button><button class="sm" id="zFit">Fit</button><span class="pnl"><button class="sm" id="sideT" title="Show or hide the side panel">◧ Side panel</button><button class="sm" id="btmT2" title="Show or hide the Relations panel at the bottom">⬓ Bottom panel</button><button class="sm" id="zFull" title="Full view: only the tree">⛶ Full view</button></span>
     <div class="lg"><span><i class="dot" style="background:var(--m)"></i>male</span><span><i class="dot" style="background:var(--f)"></i>female</span>
       <span style="color:#c0567f">── married</span><span style="color:#c0567f">- - divorced</span><span style="color:#c0567f">··· widowed</span></div>
+    <div id="phNote" style="display:none"></div>
   </div>
   <div id="treeWrap"></div>
   <div class="bottom">
@@ -1822,6 +1829,7 @@ function renderDetail() {
     <div class="av-row"><span class="av-ph" style="border-color:${p.gender === 'M' ? 'var(--m)' : 'var(--f)'}">${p.photo ? `<img src="${p.photo}" alt="">` : esc(initials(p.name))}</span>
       <div class="ro-only"><div class="ro-name">${esc(dn(p))}</div><div class="muted">${fmtBorn(p) ? 'Born ' + fmtBorn(p) : ''}</div></div>
       <div class="btns ed"><button class="sm" id="dPhotoBtn">${p.photo ? 'Change photo' : 'Add photo'}</button>${p.photo ? '<button class="sm danger" id="dPhotoDel">Remove photo</button>' : ''}</div></div>
+    ${isSmallPhoto(p) ? '<div class="hint ed" style="margin:0 0 10px">📷 This photo was saved small and looks blurry. Tap <b>Change photo</b> and pick the original to make it sharp.</div>' : ''}
     <input id="dName" class="ed" value="${esc(p.name)}">
     <label class="chk ed"><input type="checkbox" id="dLate"${p.lt ? ' checked' : ''}> Late (passed away) — shows “Late” before the name</label>
     <div class="row mt ed"><select id="dGender"><option value="M">Male</option><option value="F">Female</option></select><input id="dYear" type="number" placeholder="Birth year" value="${p.by ?? ''}"></div>
@@ -2086,7 +2094,39 @@ function renderTab() {
 
 function renderAll() {
   if (ME && !P(ME) && (!SHARED || LOADED)) ME = null; if (!ME && (!SHARED || LOADED)) ME = allIds()[0] || null;
-  fillSelects(); renderTree(); renderDetail(); renderTab(); renderBirthdays();
+  fillSelects(); renderTree(); renderDetail(); renderTab(); renderBirthdays(); checkPhotos();
+}
+/* ---------- blurry-photo note ----------
+   Photos added before 20 Dec 2026 were saved at 160×160 and look blurry on the profile card.
+   Each photo is measured once; anyone whose photo is under 400 px gets listed in a note above the tree. */
+const PHOTO_W = new Map();   // photo data → its width in pixels
+const isSmallPhoto = p => p && p.photo && PHOTO_W.get(p.photo) < 400;
+let photoCheckT = null;
+function checkPhotos() {
+  clearTimeout(photoCheckT);
+  photoCheckT = setTimeout(async () => {
+    const todo = [...DB.people.entries()].map(([, p]) => p.photo).filter(d => d && !PHOTO_W.has(d));
+    await Promise.all(todo.map(d => new Promise(ok => { const im = new Image(); im.onload = () => { PHOTO_W.set(d, im.naturalWidth); ok(); }; im.onerror = () => { PHOTO_W.set(d, 9999); ok(); }; im.src = d; })));
+    renderPhotoNote(); if (todo.length && SEL && isSmallPhoto(P(SEL))) renderDetail();
+  }, 300);
+}
+function renderPhotoNote() {
+  const box = $('#phNote'), ids = allIds().filter(id => isSmallPhoto(P(id)));
+  if (!ids.length || ids.length <= +(localStorage.getItem('kutumb-phnote-off') || 0)) { box.style.display = 'none'; return; }
+  const open = box.dataset.open === '1';
+  box.style.display = '';
+  box.innerHTML = `<span>📷 <b>${ids.length} photo${ids.length > 1 ? 's look' : ' looks'} blurry</b> — ${ids.length > 1 ? 'they were' : 'it was'} saved small. Please update your photo: tap the person → <b>✎ Edit</b> → <b>Change photo</b> and pick the original. New photos stay sharp.</span>
+    <span class="phb"><button class="sm" id="phWho">${open ? 'Hide list' : 'Show who'}</button>${!canEdit() && SHARED && !PREVIEW ? `<button class="sm pri" id="phSign">${USER ? 'Ask for edit access' : 'Sign in to update'}</button>` : ''}<button class="sm" id="phX" title="Hide this note">✕</button></span>
+    ${open ? `<div class="phl">${ids.map(id => `<a href="#" data-ph="${id}">${esc(label(id))}</a>`).join('')}</div>` : ''}`;
+  $('#phWho').onclick = () => { box.dataset.open = open ? '' : '1'; renderPhotoNote(); };
+  $('#phX').onclick = () => { localStorage.setItem('kutumb-phnote-off', String(ids.length)); renderPhotoNote(); };
+  if ($('#phSign')) $('#phSign').onclick = () => { if (USER) showNotice(true); else $('#login').classList.add('on'); };
+  box.querySelectorAll('[data-ph]').forEach(a => a.onclick = e => {
+    e.preventDefault(); const id = a.dataset.ph; SEL = id;
+    if (!VISIBLE.has(id)) ROOT = parentsOf(id).length ? topAncestor(id) : rootHead(id);
+    renderTree(); renderDetail(); if (VISIBLE.has(id)) centerOn(id);
+    if (canEdit()) { if (matchMedia('(max-width: 820px)').matches) setView('tree'); $('#detail').scrollIntoView({ block: 'start', behavior: 'smooth' }); } else openProfile(id);
+  });
 }
 function renderBirthdays() {
   const up = [...allIds(), ...petIds()].map(id => ({ id, n: nextBirthday(P(id)) })).filter(x => x.n).sort((a, b) => a.n.days - b.n.days).slice(0, 8);
