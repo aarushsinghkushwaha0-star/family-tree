@@ -310,6 +310,7 @@ body.full #fullBar{display:flex;position:fixed;top:max(10px,env(safe-area-inset-
 .phl{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:4px 6px;max-height:120px;overflow:auto}.phl a{background:var(--panel);border:1px solid #fde3b0;border-radius:99px;padding:2px 10px;text-decoration:none;color:var(--ink);font-size:12.5px}.phl a:hover{border-color:var(--acc);color:var(--acc)}
 .dark #phNote{background:#2a2414;border-color:#5a4a1e;color:#f1e2bf}.dark .phl a{border-color:#5a4a1e}
 @media (max-width:820px){#phNote{font-size:12.5px;padding:6px 8px}}
+#updBar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9000;display:flex;gap:12px;align-items:center;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px 14px;box-shadow:0 6px 24px rgba(0,0,0,.18);font-size:14px;max-width:calc(100vw - 24px)}
 </style>
 </head>
 <body>
@@ -2529,6 +2530,39 @@ new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) i
 addEventListener('scroll', e => { if (CBX_OPEN && !e.target.closest?.('.cbl')) CBX_OPEN.place(); }, true);
 addEventListener('resize', () => CBX_OPEN?.place());
 window.visualViewport?.addEventListener('resize', () => CBX_OPEN?.place());
+
+/* ---------- stay on the newest version ----------
+   A tab left open (or a phone that restores an old tab from its cache) keeps running yesterday's page,
+   e.g. one that still saved photos at 160 px. Every so often, and whenever the page comes back into view,
+   fetch the page fresh and compare its code with ours; if it changed, reload (or offer a Reload bar while
+   someone is typing or cropping, so nothing half-typed is lost). */
+const codeOf = doc => [...doc.querySelectorAll('script:not([src])')].map(s => s.textContent).join('\n');
+const MY_CODE = codeOf(document);
+let updChecking = false;
+async function checkForUpdate() {
+  if (updChecking || location.protocol === 'file:') return; updChecking = true;
+  try {
+    const r = await fetch(location.pathname, { cache: 'reload' });   // also refreshes the browser's cached copy
+    if (!r.ok) return;
+    const fresh = codeOf(new DOMParser().parseFromString(await r.text(), 'text/html'));
+    if (!fresh || fresh === MY_CODE) return;
+    const a = document.activeElement, busy = $('#crop').classList.contains('on') || $('#apName').value.trim()
+      || (a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.value);
+    const n = +(sessionStorage.getItem('kutumb-upd') || 0);
+    if (!busy && n < 2) { sessionStorage.setItem('kutumb-upd', n + 1); toast('Updating to the newest version…'); setTimeout(() => location.reload(), 600); return; }
+    if ($('#updBar')) return;
+    const b = document.createElement('div'); b.id = 'updBar';
+    b.innerHTML = '<span>✨ A newer version of Kutumb is out.</span><button class="primary" type="button">Reload</button>';
+    b.querySelector('button').onclick = () => location.reload();
+    document.body.appendChild(b);
+  } catch (e) { /* offline: try again later */ }
+  finally { updChecking = false; }
+}
+setTimeout(() => sessionStorage.removeItem('kutumb-upd'), 60000);   // loop guard only lasts for the reload itself
+setTimeout(checkForUpdate, 4000);
+setInterval(checkForUpdate, 10 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkForUpdate(); });
+addEventListener('pageshow', e => { if (e.persisted) checkForUpdate(); });
 
 // boot
 (() => {
